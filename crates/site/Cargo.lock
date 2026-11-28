@@ -134,6 +134,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7"
 
 [[package]]
+name = "bitflags"
+version = "2.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+
+[[package]]
 name = "block-buffer"
 version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -271,6 +277,8 @@ version = "0.1.0"
 dependencies = [
  "gloo-net 0.8.0",
  "leptos",
+ "pyle",
+ "pyle-core",
  "serde",
  "serde_json",
  "syn 3.0.10",
@@ -1144,6 +1152,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "pulldown-cmark"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
+dependencies = [
+ "bitflags",
+ "memchr",
+ "pulldown-cmark-escape",
+ "unicase",
+]
+
+[[package]]
+name = "pulldown-cmark-escape"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "007d8adb5ddab6f8e3f491ac63566a7d5002cc7ed73901f72057943fa71ae1ae"
+
+[[package]]
+name = "pyle"
+version = "0.1.0"
+source = "git+https://github.com/padamson/pyle?rev=9273fa262338e0d6cbbb976f7ce8b7d16ced1a67#9273fa262338e0d6cbbb976f7ce8b7d16ced1a67"
+dependencies = [
+ "gloo-net 0.6.0",
+ "leptos",
+ "pyle-core",
+ "theoria",
+]
+
+[[package]]
+name = "pyle-core"
+version = "0.1.0"
+source = "git+https://github.com/padamson/pyle?rev=9273fa262338e0d6cbbb976f7ce8b7d16ced1a67#9273fa262338e0d6cbbb976f7ce8b7d16ced1a67"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "quick-xml"
 version = "0.42.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1582,6 +1627,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "theoria"
+version = "0.1.0"
+source = "git+https://github.com/padamson/theoria?branch=main#7933cc78a3db2e339a1ef11688d78baa89159cc0"
+dependencies = [
+ "form_urlencoded",
+ "js-sys",
+ "leptos",
+ "pulldown-cmark",
+ "theoria-macros",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "theoria-macros"
+version = "0.1.0"
+source = "git+https://github.com/padamson/theoria?branch=main#7933cc78a3db2e339a1ef11688d78baa89159cc0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "thiserror"
 version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1743,6 +1812,12 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "unicase"
+version = "2.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
 
 [[package]]
 name = "unicode-ident"

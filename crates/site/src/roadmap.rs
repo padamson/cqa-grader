@@ -22,14 +22,16 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::version::snapshot_url;
+use pyle::Snapshot;
+
+use crate::version::prefix;
 
 /// The roadmap this build was compiled with.
 pub const BUILT: &str = include_str!("../public/roadmap.json");
 
 /// Where main's roadmap is published, which every release build fetches.
 pub fn current_url() -> String {
-    format!("{}roadmap.json", snapshot_url("dev"))
+    format!("{}roadmap.json", prefix().snapshot_url(&Snapshot::Dev))
 }
 
 /// Unknown keys, statuses and columns are tolerated rather than refused,

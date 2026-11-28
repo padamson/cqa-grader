@@ -34,7 +34,14 @@ jobs:
       - name: Check compilation on MSRV
         run: cargo check --workspace
 
-      - name: Check the site crate on MSRV
+      # The site takes pyle, whose MSRV is above the crate's; the site is
+      # not published, so its floor is its own `rust-version`.
+      - name: Install the site's MSRV toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: "1.95"
+
+      - name: Check the site crate on its MSRV
         run: cargo check --manifest-path crates/site/Cargo.toml
 
   lint:

@@ -7,7 +7,7 @@
 name = "cqa-grader-site"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.95"
 license = "MIT OR Apache-2.0"
 authors = ["Paul Adamson"]
 repository = "https://github.com/padamson/cqa-grader"
@@ -17,6 +17,10 @@ publish = false
 
 [dependencies]
 leptos = { version = "0.8", features = ["csr"] }
+# The version switcher and its styles. Taken from git, pinned to a commit;
+# pyle is not on crates.io. `version` keeps cargo deny from reading the
+# git dependency as a wildcard. pyle's MSRV sets this crate's.
+pyle = { version = "0.1", git = "https://github.com/padamson/pyle", rev = "9273fa262338e0d6cbbb976f7ce8b7d16ced1a67", features = ["csr"] }
 # Fetch versions.json and main's roadmap at runtime, so a deployed snapshot
 # can list versions released after it was built. `http` only.
 gloo-net = { version = "0.8", default-features = false, features = ["http", "json"] }
@@ -31,6 +35,8 @@ wasm-bindgen-futures = "0.4"
 syntect = { version = "5.2", default-features = false, features = [
     "default-fancy",
 ] }
+# Checks SITE_VERSION when the site builds. The same commit as `pyle`.
+pyle-core = { version = "0.1", git = "https://github.com/padamson/pyle", rev = "9273fa262338e0d6cbbb976f7ce8b7d16ced1a67" }
 
 # The roadmap test parses the repo's sources to check that each done item's
 # test exists and is not ignored. Already in the lock through leptos's macros.

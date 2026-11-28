@@ -58,8 +58,15 @@ fn main() {
 
     // Identify which snapshot this build is. Set by the deploy workflow:
     // `SITE_VERSION=0.1.0` for a release snapshot, left unset (→ "dev") for
-    // the main-HEAD build. Read in-app via `env!("SITE_VERSION")`.
+    // the main-HEAD build. Read in-app via `env!("SITE_VERSION")`. A value
+    // that is not a snapshot fails the build here, where the page would
+    // only panic in the browser.
     println!("cargo:rerun-if-env-changed=SITE_VERSION");
     let version = env::var("SITE_VERSION").unwrap_or_else(|_| "dev".to_string());
+    if let Err(err) = version.parse::<pyle_core::Snapshot>() {
+        panic!(
+            "SITE_VERSION={version:?} is not a snapshot (dev, or a version such as 0.1.0): {err}"
+        );
+    }
     println!("cargo:rustc-env=SITE_VERSION={version}");
 }

@@ -1,3 +1,7 @@
+/* Ranks pyle's layer (the version bar's rules, which PyleStyles puts in
+   the page) above Tailwind's reset and below its utilities, so a utility
+   on a pyle component wins. It has to come before the import. */
+@layer theme, base, components, pyle, utilities;
 @import "tailwindcss";
 /* The cqa-grader wordmark from brand/; its fonts are copied beside the
    built stylesheet by index.html. */

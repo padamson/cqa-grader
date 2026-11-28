@@ -5,7 +5,10 @@ The landing page for `cqa-grader`, to be served at
 Leptos CSR app (client-side, compiled to WebAssembly) built with
 [Trunk](https://trunkrs.dev), styled with Tailwind CSS v4 in the brand's
 board palette, and deployed to GitHub Pages as versioned snapshots
-(`/cqa-grader/dev/` from main, `/cqa-grader/vX.Y.Z/` per release).
+(`/cqa-grader/dev/` from main, `/cqa-grader/vX.Y.Z/` per release). The
+version switcher is [pyle](https://github.com/padamson/pyle)'s, taken from
+git at a pinned commit, and the deploy will put each snapshot in place with
+pyle's `pyle add`.
 
 This crate has its own `[workspace]`, so the root crate's cargo commands
 and supply chain are unaffected. Run cargo commands here with
@@ -17,6 +20,8 @@ and supply chain are unaffected. Run cargo commands here with
 rustup target add wasm32-unknown-unknown
 cargo install trunk
 ```
+
+Rust 1.95 or later, pyle's MSRV, which is above the published crate's.
 
 Tailwind is handled by Trunk, which downloads the pinned v4 standalone
 binary (see `Trunk.toml`), so there is no Node dependency.
@@ -49,9 +54,10 @@ cargo nextest run --manifest-path crates/site/Cargo.toml
 ```
 
 The tests run on the host. They hold `public/roadmap.json` to its types
-and every done item's criteria to tests that exist, and they check the
-`versions.json` the deploy script writes against the version switcher
-that reads it.
+and every done item's criteria to tests that exist, and hold the `Theme`
+pyle draws with to the palette and the layer order in `input.css`. The
+switcher's own tests, and the contract between `versions.json` and the
+switcher that reads it, are pyle's.
 
 ## Layout
 
@@ -65,13 +71,13 @@ public/roadmap.json     the roadmap; main's copy is the one every version fetche
 public/receipts/        written by the dogfood test (ignored, .gitkeep tracked)
 public/architecture/    written by `asbuilt docs` (ignored, .gitkeep tracked)
 architecture.css        the architecture pages' palette, linked from the tree
-deploy/update-manifest.sh   versions.json and the root redirect for the gh-pages tree
-src/version.rs          SITE_VERSION, is_dev(), SITE_PREFIX, and the URL helpers
+src/version.rs          SITE_VERSION, is_dev(), SITE_PREFIX, the dev notice, and fetch_json
+src/theme.rs            the board palette as pyle's Theme, for the version switcher
 src/roadmap.rs          the roadmap's types and the tests that hold the file to them
 src/app.rs              composes the page sections
 src/components/         Hero, Install, HowItWorks, Example, Features, DogfoodBanner,
                         Roadmap (with each item's criteria as a popover),
-                        VersionSwitcher, CodeBlock, CodeTabs, FeatureCard, Footer, icons
+                        CodeBlock, CodeTabs, FeatureCard, Footer, icons
 src/links.rs            every URL the page links to
 ```
 
@@ -80,11 +86,12 @@ src/links.rs            every URL the page links to
 - The brand comes from `../../brand/`: `input.css` imports
   `wordmark.css`, `index.html` copies the fonts beside the stylesheet,
   and `icons::MARK` includes `mark.path`.
-- The version switcher and the fetches of `versions.json` and main's
+- The version switcher (pyle's `VersionSwitcher`, under `PyleStyles`
+  with `theme::THEME`) and the fetches of `versions.json` and main's
   roadmap use the deployed `/cqa-grader/` paths, so under `preview.sh`
   the switcher's links 404 and a release build falls back to its own
   roadmap. Everything else works at the root.
 - `SITE_PREFIX` in `src/version.rs` is the one runtime copy of the
-  `/cqa-grader` path; every other asset path is relative, which is what
+  `/cqa-grader` path, which the switcher takes as a pyle `Prefix`; every other asset path is relative, which is what
   lets the same build serve at the root locally and under a snapshot
   path when deployed.

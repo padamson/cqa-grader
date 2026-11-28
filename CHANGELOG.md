@@ -131,8 +131,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   proving them, held to its types and to existing tests by the site
   crate's own tests and CI job.
 - The landing page in `crates/site` (Leptos, Trunk, Tailwind v4, in the
-  brand's board palette), with each roadmap item's criteria in a popover
-  and `crates/site/preview.sh` to serve it locally.
+  brand's board palette), with [pyle](https://github.com/padamson/pyle)'s
+  version switcher, each roadmap item's criteria in a popover, and
+  `crates/site/preview.sh` to serve it locally.
 - An asbuilt architecture model of the repo in `docs/architecture/`,
   checked in the pre-commit hook and CI, and rendered as the landing
   page's Architecture section.

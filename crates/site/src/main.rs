@@ -5,6 +5,7 @@ mod components;
 mod links;
 mod roadmap;
 mod snippets;
+mod theme;
 mod version;
 
 fn main() {
