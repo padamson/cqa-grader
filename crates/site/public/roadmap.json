@@ -185,12 +185,33 @@
     {
       "id": "roadmap-now-citation-precision",
       "title": "Citation precision",
-      "blurb": "Citing everything that was retrieved stops passing attribution. Waits on cqa v0.2, for the same reason: who sets the floor.",
+      "blurb": "A benchmark can set a floor on the share of an answer's citations that are among its question's anchors (cqa 0.2's citation_precision_floor), so citing everything that was retrieved stops passing. An answer under the floor ends over-limit; one that cites nothing is not held to it.",
       "horizon": "now",
+      "status": "done",
       "acceptance": [
         {
-          "criterion": "Attribution fails when the share of citations the key expects is under the floor",
-          "test": "src/grade.rs::citing_everything_fails_attribution"
+          "criterion": "An answer whose share of citations among the anchors is under the floor ends over-limit, failing precision-met",
+          "test": "src/grade.rs::citing_everything_falls_under_the_precision_floor"
+        },
+        {
+          "criterion": "A share exactly at the floor meets it",
+          "test": "src/grade.rs::a_citation_precision_at_the_floor_meets_it"
+        },
+        {
+          "criterion": "An answer that cites nothing is not held to the floor",
+          "test": "src/grade.rs::an_attempt_citing_nothing_is_not_held_to_the_floor"
+        },
+        {
+          "criterion": "A share above the floor passes, measured over what was cited, not what was retrieved",
+          "test": "src/grade.rs::a_share_above_the_floor_passes_however_much_was_retrieved"
+        },
+        {
+          "criterion": "Both readers read the floor",
+          "test": "src/benchmark.rs::both_readers_read_the_citation_precision_floor"
+        },
+        {
+          "criterion": "Both readers refuse a floor outside 0 to 1",
+          "test": "src/benchmark.rs::a_floor_outside_zero_to_one_is_refused"
         }
       ]
     },

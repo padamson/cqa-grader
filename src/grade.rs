@@ -25,6 +25,9 @@
 //!   answered.
 //! - `budget-kept`, when the benchmark sets a `retrieval_budget`: the
 //!   attempt retrieved no more records than it.
+//! - `precision-met`, when the benchmark sets a `citation_precision_floor`
+//!   and the attempt cites something: the share of its citations that are
+//!   among the question's anchors is at least the floor.
 //! - `order-matched`, when the key orders the question (cqa's
 //!   `ordered_by`, ranking its records by their expected values at that
 //!   slot): the attempt's `sequence` gives every record the order ranks,
@@ -35,14 +38,17 @@
 //!
 //! Every question ends in one of five [`Outcome`]s: passed, unanswered
 //! (every check that failed did so by silence), over-limit (the worst
-//! failure was a limit the benchmark sets), wrong, or unattempted. A
+//! failure was a limit the benchmark sets, one of its [`Limits`]), wrong,
+//! or unattempted. A
 //! grade requires every question to pass, except for the ways of failing
 //! it [`Allow`]s. The variants of both carry the definitions.
 //!
 //! Recall and precision over `expected_anchors` are reported for every
 //! attempt as information. Recall of one is what `anchors-reached`
-//! requires; precision is never required, but it is where a good retriever
-//! separates itself from a naive one.
+//! requires. Precision over what was retrieved is never required, but it
+//! is where a good retriever separates itself from a naive one; a
+//! benchmark can set a floor on precision over what was cited
+//! (`precision-met`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -76,6 +82,9 @@ pub enum CheckName {
     OrderMatched,
     /// The attempt retrieved no more records than the benchmark's budget.
     BudgetKept,
+    /// The share of the attempt's citations that are anchors is at least
+    /// the benchmark's citation precision floor.
+    PrecisionMet,
 }
 
 impl CheckName {
@@ -91,6 +100,7 @@ impl CheckName {
             CheckName::AbsenceAsserted => "absence-asserted",
             CheckName::OrderMatched => "order-matched",
             CheckName::BudgetKept => "budget-kept",
+            CheckName::PrecisionMet => "precision-met",
         }
     }
 }
@@ -108,7 +118,8 @@ impl std::fmt::Display for CheckName {
 pub enum Failure {
     /// The system had the records in hand and said nothing.
     Silence,
-    /// The evidence was there, at more cost than the benchmark allows.
+    /// The evidence was there, past a limit the benchmark sets (see
+    /// [`Limits`]).
     OverLimit,
     /// Any other failure.
     Wrong,
@@ -184,9 +195,8 @@ pub enum Outcome {
     /// with no absence asserted, or an ordered question answered with no
     /// sequence. The system had the records in hand and said nothing.
     Unanswered,
-    /// The worst failure was a limit the benchmark sets: more records
-    /// retrieved than its budget. Whatever else held, the answer cost more
-    /// than the benchmark allows.
+    /// The worst failure was a limit the benchmark sets (see [`Limits`]).
+    /// Whatever else held, the answer went past what the benchmark allows.
     OverLimit,
     /// A check failed some other way. In this tier the answer is the
     /// evidence, so a false "none on record", an anchor not reached, a
@@ -240,8 +250,10 @@ pub enum Allow {
     /// were reached, with no absence asserted, or an ordered question
     /// answered with no sequence), so a system that abstains can pass.
     Unanswered,
-    /// A question over a limit the benchmark sets, so a system can be
-    /// graded on its evidence alone, whatever it cost.
+    // These doc lines are `--allow`'s help, so they name no Rust type.
+    /// A question past a limit the benchmark sets, its retrieval budget or
+    /// its citation precision floor, so a system can be graded on its
+    /// evidence alone.
     OverLimit,
 }
 
@@ -630,6 +642,15 @@ fn grade_question(
     if let Some(budget) = limits.retrieval_budget {
         checks.push(budget_check(budget, attempt.retrieved.len()));
     }
+    if let Some(floor) = limits.citation_precision_floor
+        && !attempt.cited.is_empty()
+    {
+        checks.push(precision_check(
+            floor,
+            &attempt.cited,
+            &question.expected_anchors,
+        ));
+    }
 
     let outcome = Outcome::of(checks.iter().filter_map(|c| c.failure).max());
 
@@ -673,6 +694,28 @@ fn budget_check(budget: usize, retrieved: usize) -> Check {
                 "retrieved {retrieved} records, {} over the budget of {budget}",
                 retrieved - budget
             ),
+        )
+    }
+}
+
+/// The `precision-met` check of `cited` records, some of them `anchors`,
+/// against `floor`. `cited` is not empty.
+fn precision_check(floor: f64, cited: &BTreeSet<String>, anchors: &BTreeSet<String>) -> Check {
+    let hits = cited.intersection(anchors).count();
+    // As a count and the floor as written: two rounded figures could print
+    // a failure as its own floor.
+    let measured = format!("{hits} of {} citations are anchors", cited.len());
+    if hits as f64 / cited.len() as f64 >= floor {
+        Check::new(
+            CheckName::PrecisionMet,
+            true,
+            format!("{measured}, at least the floor of {floor}"),
+        )
+    } else {
+        Check::failed(
+            CheckName::PrecisionMet,
+            Failure::OverLimit,
+            format!("{measured}, under the floor of {floor}"),
         )
     }
 }
@@ -1125,6 +1168,7 @@ mod tests {
             AbsenceAsserted,
             OrderMatched,
             BudgetKept,
+            PrecisionMet,
         ] {
             assert_eq!(
                 serde_json::to_value(name).unwrap(),
@@ -1267,6 +1311,7 @@ mod tests {
         Benchmark {
             limits: Limits {
                 retrieval_budget: least,
+                ..Limits::default()
             },
             ..b
         }
@@ -1325,6 +1370,74 @@ mod tests {
         let b = budgeted();
         let report = graded(&b, vec![past_budget(&b, silent_negative(&b), 1)]);
         assert_eq!(result(&report, "cq-03").outcome, Outcome::OverLimit);
+    }
+
+    /// Wine's benchmark with a citation precision floor of `floor`.
+    fn floored(floor: f64) -> Benchmark {
+        Benchmark {
+            limits: Limits {
+                citation_precision_floor: Some(floor),
+                ..Limits::default()
+            },
+            ..wine()
+        }
+    }
+
+    /// A perfect attempt at cq-04 that cites everything it retrieves: its
+    /// anchors and `noise` more records.
+    fn cq_04_citing_noise(b: &Benchmark, noise: usize) -> Attempt {
+        let mut a = with_noise(perfect(b.question("cq-04").unwrap()), noise);
+        a.cited = a.retrieved.clone();
+        a
+    }
+
+    /// The precision-met check on cq-04 cited with `noise` per its
+    /// anchors: `noise(n)` extra citations for `n` anchors.
+    fn cq_04_precision(b: &Benchmark, noise: fn(usize) -> usize) -> QuestionResult {
+        let anchors = b.question("cq-04").unwrap().expected_anchors.len();
+        let a = cq_04_citing_noise(b, noise(anchors));
+        result(&graded(b, vec![a]), "cq-04").clone()
+    }
+
+    #[test]
+    fn citing_everything_falls_under_the_precision_floor() {
+        // One citation past half the anchors' share.
+        let r = cq_04_precision(&floored(0.5), |n| n + 1);
+        let c = check(&r, CheckName::PrecisionMet);
+        assert_eq!(c.failure, Some(Failure::OverLimit), "{c:?}");
+        assert_eq!(r.outcome, Outcome::OverLimit);
+    }
+
+    #[test]
+    fn a_citation_precision_at_the_floor_meets_it() {
+        // As many citations past the anchors as anchors: exactly half.
+        let r = cq_04_precision(&floored(0.5), |n| n);
+        assert!(check(&r, CheckName::PrecisionMet).passed, "{r:?}");
+        assert_eq!(r.outcome, Outcome::Passed);
+    }
+
+    #[test]
+    fn an_attempt_citing_nothing_is_not_held_to_the_floor() {
+        // cq-02 expects no citations, so a perfect attempt cites nothing.
+        let b = floored(1.0);
+        let report = graded(&b, vec![perfect(b.question("cq-02").unwrap())]);
+        let r = result(&report, "cq-02");
+        assert!(
+            r.checks.iter().all(|c| c.name != CheckName::PrecisionMet),
+            "{r:?}"
+        );
+        assert_eq!(r.outcome, Outcome::Passed);
+    }
+
+    #[test]
+    fn a_share_above_the_floor_passes_however_much_was_retrieved() {
+        // Every citation is an anchor, though most of what was retrieved
+        // is not: measured over the retrieved records it would fail.
+        let b = floored(0.5);
+        let a = with_noise(perfect(b.question("cq-04").unwrap()), 4);
+        let report = graded(&b, vec![a]);
+        let r = result(&report, "cq-04");
+        assert!(check(r, CheckName::PrecisionMet).passed, "{r:?}");
     }
 
     #[test]

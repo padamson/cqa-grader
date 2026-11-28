@@ -59,8 +59,9 @@ fn the_baseline_never_reads_the_key() {
     // trace must not change. Answer kinds are blanked too, or a baseline
     // that asserted absence because the key says closed_world_negative
     // would pass; so are the target pins, or one that copied the
-    // benchmark's dataset into its trace would. A budget is set, as wine
-    // sets none, so a baseline that stopped at it would differ.
+    // benchmark's dataset into its trace would. Limits are set, as wine
+    // sets none, so a baseline that stopped at its budget or trimmed its
+    // citations to the floor would differ.
     let (benchmark, baseline) = wine();
     let honest = baseline
         .run(&benchmark, benchmark.target_graph(), 1)
@@ -71,6 +72,7 @@ fn the_baseline_never_reads_the_key() {
     blind.target_dataset.clear();
     blind.target_dataset_version.clear();
     blind.limits.retrieval_budget = Some(1);
+    blind.limits.citation_precision_floor = Some(1.0);
     for q in &mut blind.questions {
         q.ground_truth.clear();
         q.answer_kinds.clear();

@@ -72,8 +72,9 @@ closed-world negative whose records were reached, with no "none on record"
 said, or an ordered question answered with no `sequence`) and still fails
 a wrong answer or an unattempted question; it is how a benchmark's CI
 grades the baseline. `--allow over-limit` lets through a question whose
-only fault is its cost: more records retrieved than the benchmark's
-`retrieval_budget`. Repeat `--allow` for both. A question passes only if
+only fault is a limit the benchmark sets: more records retrieved than its
+`retrieval_budget`, or a citation precision under its
+`citation_precision_floor`. Repeat `--allow` for both. A question passes only if
 every way it failed is allowed, so a negative left unanswered over budget
 needs both.
 
@@ -214,6 +215,7 @@ two.
 | `citations-made` | where the key expects citations or the question names `attribution` | `cited` ⊇ `expected_citations`, and for an `attribution`, `cited` is not empty |
 | `absence-asserted` | on a `closed_world_negative` | the attempt `asserts_absence` (its `unconnected_anchors` are among its expected anchors, so `anchors-reached` covers reaching them) |
 | `budget-kept` | where the benchmark sets a `retrieval_budget` | the attempt retrieved no more records than the budget |
+| `precision-met` | where the benchmark sets a `citation_precision_floor`, on an attempt that cites something | the share of `cited` that is among `expected_anchors` (its citation precision) is at least the floor |
 | `order-matched` | on a question the key orders | `sequence` holds every record the key ranks, in ascending order of its value at `ordered_by` (tied records in any order, other records anywhere) |
 
 A `lookup`, `comparison` or `synthesis` asks nothing beyond its anchors
@@ -226,7 +228,8 @@ all reached with no absence asserted, or an ordered question answered with
 no `sequence`; the system had the records in hand and said nothing. An
 empty `sequence` is not silence: it leaves the ranked records out, so the
 order fails. `over-limit`: the worst failure was a limit the benchmark
-sets, so the evidence was there at more cost than the benchmark allows;
+sets, its budget or its citation precision floor, so the evidence was
+there but past what the benchmark allows;
 silence beside it is still over the limit, though passing the grade then
 takes both allowed. `wrong`: a check failed any
 other way, whatever else failed beside it. In this tier the
@@ -243,9 +246,10 @@ marks a failed check the grade allows as `(allowed)`, so under a verdict
 in capitals the lines left unmarked are why the question was rejected.
 
 Recall and precision over `expected_anchors` are reported for every
-attempt. Recall of one is what `anchors-reached` requires. Precision is
-never required; it is where a real retriever separates itself from the
-baseline.
+attempt. Recall of one is what `anchors-reached` requires. Precision
+over what was retrieved is never required; it is where a real retriever
+separates itself from the baseline. A benchmark can set a floor on
+precision over what was cited (`precision-met`).
 
 A benchmark here is a test suite, not a leaderboard. Wine's has six
 questions, so a pass says the system reached and cited what the key
@@ -254,7 +258,11 @@ pass. A benchmark with no `retrieval_budget` charges nothing for
 retrieving far more than an answer needs, which is how the baseline
 passes wine's questions with precision as low as 0.02. One that sets a
 budget makes that cost count: every attempt is held to it, and an attempt
-over it ends `over-limit`.
+over it ends `over-limit`. A `citation_precision_floor` does the same for
+citing: the baseline cites everything it retrieves, so its citation
+precision is its retrieval precision, and a floor above that leaves it
+`over-limit` on every question it cites for. The precision column in the
+report is over what was retrieved, not what was cited.
 
 ### The baseline
 
@@ -272,7 +280,10 @@ on a benchmark with a `retrieval_budget` the extra rounds show up as
 `over-limit` rather than as a pass. A benchmark's CI that runs the
 baseline to show its anchors can be reached keeps the default and allows
 what it must: `--allow unanswered` for its negatives, and `--allow
-over-limit` if the baseline's reach costs more than the budget.
+over-limit` if the benchmark sets a limit the baseline goes past: a
+budget its reach exceeds, or a citation precision floor above its
+precision, since it cites everything it retrieves and its citation
+precision is the precision in its report.
 
 It never says "none on record", so it leaves every closed-world negative
 unanswered (wine's cq-03, as above), which `--allow unanswered` lets

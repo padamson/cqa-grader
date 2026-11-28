@@ -120,7 +120,7 @@ pub struct Order {
 }
 
 /// A named set of questions, evaluated against one knowledge graph.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Benchmark {
     /// The short identifier (`cqa:id`), which a trace names.
     pub id: String,
@@ -147,11 +147,15 @@ pub struct Benchmark {
 
 /// The limits a benchmark sets on what any answer may cost, each unset
 /// unless the benchmark sets it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct Limits {
     /// The most records an answer may retrieve for any one question (cqa
     /// 0.2's `retrieval_budget`).
     pub retrieval_budget: Option<usize>,
+    /// The least share of the records an answer cites that must be among
+    /// its question's anchors (cqa 0.2's `citation_precision_floor`). An
+    /// answer that cites nothing is not held to it.
+    pub citation_precision_floor: Option<f64>,
 }
 
 /// Why a benchmark was refused: it could not be read whole, or it holds a
@@ -586,15 +590,19 @@ impl Benchmark {
             entries,
         )?;
 
-        let retrieval_budget = budget(&id, number(benchmark, "retrieval_budget")?)?;
+        // The pins before the limits, as the Turtle reader reads them, so a
+        // key with a bad limit and a missing pin is refused alike.
+        let target_schema = required(benchmark, "target_schema")?;
+        let target_schema_version = required(benchmark, "target_schema_version")?;
+        let limits = limits(&id, |slot| number(benchmark, slot))?;
         Benchmark {
             id,
             name: single(benchmark, "name")?,
-            target_schema: required(benchmark, "target_schema")?,
-            target_schema_version: required(benchmark, "target_schema_version")?,
+            target_schema,
+            target_schema_version,
             target_dataset: target.dataset,
             target_dataset_version: target.dataset_version,
-            limits: Limits { retrieval_budget },
+            limits,
             iri: instance_iri_string(&loaded.schema, benchmark),
             questions,
         }
@@ -763,9 +771,9 @@ impl Benchmark {
             }
         }
         turtle_orders(store, &iri, &mut questions)?;
-        // After the target and the questions, as the YAML reader reads it,
-        // so a key with a bad budget and another fault is refused alike.
-        let retrieval_budget = budget(&id, turtle_one(store, &iri, &id, "retrieval_budget")?)?;
+        // After the target and the questions, as the YAML reader reads them,
+        // so a key with a bad limit and another fault is refused alike.
+        let limits = limits(&id, |slot| turtle_one(store, &iri, &id, slot))?;
 
         Benchmark {
             id,
@@ -775,7 +783,7 @@ impl Benchmark {
             target_schema_version,
             target_dataset: target.dataset,
             target_dataset_version: target.dataset_version,
-            limits: Limits { retrieval_budget },
+            limits,
             questions: questions.into_values().collect(),
         }
         .checked()
@@ -930,10 +938,18 @@ fn turtle_one(
     let Some(row) = rows.first() else {
         return Ok(None);
     };
-    match row.get("n").as_deref() {
-        None | Some("0") => Ok(None),
-        Some("1") => Ok(row.get("one")),
-        Some(_) => Err(Refusal::MoreThanOne {
+    match (row.get("n").as_deref(), row.get("one")) {
+        (None | Some("0"), _) => Ok(None),
+        (Some("1"), Some(one)) => Ok(Some(one)),
+        // A row leaves a blank node out, so one value and none in hand is a
+        // blank node, where the YAML reader refuses a map.
+        (Some("1"), None) => Err(Refusal::NotText {
+            record: record.into(),
+            slot,
+            kind: "a blank node".into(),
+        }
+        .into()),
+        (Some(_), _) => Err(Refusal::MoreThanOne {
             record: record.into(),
             slot,
         }
@@ -1376,20 +1392,50 @@ fn number(record: &Instance, slot: &'static str) -> Result<Option<String>> {
     one(texts(record, &record.id, slot, true)?, &record.id, slot)
 }
 
-/// The benchmark's `retrieval_budget`, from its text: a whole number of
-/// at least 1.
-fn budget(benchmark: &str, text: Option<String>) -> Result<Option<usize>> {
-    text.map(|t| match t.parse::<usize>() {
-        Ok(n) if n >= 1 => Ok(n),
-        _ => Err(Refusal::OutOfRange {
-            record: benchmark.into(),
-            slot: "retrieval_budget",
-            value: t,
-            range: "a whole number of at least 1",
-        }
-        .into()),
+/// The limits the benchmark `id` sets, each read as text by `read`, which
+/// is how the two readers differ.
+fn limits(id: &str, read: impl Fn(&'static str) -> Result<Option<String>>) -> Result<Limits> {
+    Ok(Limits {
+        retrieval_budget: setting(
+            id,
+            "retrieval_budget",
+            &read,
+            |n: &usize| *n >= 1,
+            "a whole number of at least 1",
+        )?,
+        // Adding zero turns `-0` into `0`, which the range lets in.
+        citation_precision_floor: setting(
+            id,
+            "citation_precision_floor",
+            &read,
+            |f: &f64| (0.0..=1.0).contains(f),
+            "a number from 0 to 1",
+        )?
+        .map(|f| f + 0.0),
     })
-    .transpose()
+}
+
+/// A benchmark's setting at `slot`, read as text by `read`: a `T` that
+/// `allowed` accepts, `range` saying in words what that is.
+fn setting<T: std::str::FromStr>(
+    benchmark: &str,
+    slot: &'static str,
+    read: &impl Fn(&'static str) -> Result<Option<String>>,
+    allowed: fn(&T) -> bool,
+    range: &'static str,
+) -> Result<Option<T>> {
+    read(slot)?
+        .map(|t| match t.parse::<T>() {
+            Ok(v) if allowed(&v) => Ok(v),
+            _ => Err(Refusal::OutOfRange {
+                record: benchmark.into(),
+                slot,
+                value: t,
+                range,
+            }
+            .into()),
+        })
+        .transpose()
 }
 
 /// A record's one value at `slot`, which it must have.
@@ -2219,9 +2265,64 @@ competency_question_answers:
     }
 
     #[test]
-    fn a_benchmark_with_no_budget_has_none() {
+    fn a_benchmark_with_no_limits_has_none() {
         let b = from_yaml_0_2(&yaml_key(&TWO, &[])).unwrap();
-        assert_eq!(b.limits.retrieval_budget, None);
+        assert_eq!(b.limits, Limits::default());
+    }
+
+    #[test]
+    fn both_readers_read_the_citation_precision_floor() {
+        for (value, floor) in [("0.5", 0.5), ("0", 0.0), ("1", 1.0), ("\"0.25\"", 0.25)] {
+            let b = read_setting(&TWO, "citation_precision_floor", value).unwrap();
+            assert_eq!(b.limits.citation_precision_floor, Some(floor), "{value}");
+        }
+    }
+
+    #[test]
+    fn a_floor_of_minus_zero_reads_as_zero() {
+        let b = read_setting(&TWO, "citation_precision_floor", "-0.0").unwrap();
+        let floor = b.limits.citation_precision_floor.unwrap();
+        assert!(floor == 0.0 && floor.is_sign_positive(), "{floor:?}");
+    }
+
+    #[test]
+    fn a_limit_written_as_a_blank_node_is_refused() {
+        let ttl = turtle_setting(&turtle_key(&TWO, &[]), "citation_precision_floor", "[ ]");
+        assert_eq!(
+            turtle_refused(&ttl),
+            Refusal::NotText {
+                record: "b".into(),
+                slot: "citation_precision_floor",
+                kind: "a blank node".into(),
+            }
+        );
+    }
+
+    #[test]
+    fn a_bad_limit_beside_a_missing_pin_is_refused_alike() {
+        // `target_schema_version`, since without `target_schema` the YAML
+        // load cannot expand the anchors and refuses before any pin is read.
+        let yaml = yaml_setting(&yaml_key(&TWO, &[]), "citation_precision_floor", "1.5")
+            .replace("target_schema_version: '1'\n", "");
+        let ttl = turtle_setting(&turtle_key(&TWO, &[]), "citation_precision_floor", "1.5")
+            .replace("cqa:target_schema_version \"1\" ;", "");
+        assert_eq!(
+            refusal(read_both(&yaml, &ttl, "a bad floor and no schema version")),
+            Refusal::missing("b", "target_schema_version")
+        );
+    }
+
+    #[test]
+    fn a_floor_outside_zero_to_one_is_refused() {
+        for value in ["1.5", "-0.1", "\"NaN\"", "true"] {
+            let r = refusal(read_setting(&TWO, "citation_precision_floor", value));
+            let written = value.trim_matches('"');
+            assert!(
+                matches!(&r, Refusal::OutOfRange { record, slot: "citation_precision_floor", value: v, .. }
+                    if record == "b" && v == written),
+                "{value}: {r:?}"
+            );
+        }
     }
 
     #[test]

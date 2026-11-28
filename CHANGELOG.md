@@ -56,6 +56,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   is allowed, not only its worst, and each result records whether the
   grade `rejected` it. The benchmark's limits are `Benchmark::limits`
   (`Limits`).
+- A benchmark's citation precision floor: both readers read cqa 0.2's
+  optional `citation_precision_floor` (`Limits::citation_precision_floor`),
+  a number from 0 to 1. Where it is set, `precision-met` checks that, of
+  the records an attempt cites, the share among its question's anchors is
+  at least the floor; an attempt that cites nothing is not held to it. A
+  share under the floor fails as `over-limit`, as an attempt over budget
+  does.
 - The trace format (`Trace`, `Attempt`, `System`), with a generated JSON
   Schema in `schemas/trace.schema.json`.
 - Trace format 0.2: an attempt's optional `sequence` lists the records

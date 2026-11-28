@@ -14,7 +14,7 @@ pub fn Features() -> impl IntoView {
                 <FeatureCard
                     id="feature-anchors"
                     title="Anchors reached"
-                    blurb="Every record the key says an answer needs is among what the system retrieved. Recall and precision are reported for each question; recall must be 1, and precision is reported but never required."
+                    blurb="Every record the key says an answer needs is among what the system retrieved. Recall and precision are reported for each question; recall must be 1, and precision over what was retrieved is reported but never required."
                 />
                 <FeatureCard
                     id="feature-citations"
