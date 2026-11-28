@@ -152,12 +152,33 @@
     {
       "id": "roadmap-now-budget",
       "title": "A retrieval budget",
-      "blurb": "Anchors must be reached within a cap on how many records are retrieved, so retrieving the whole graph stops passing. Waits on cqa v0.2 deciding whether the cap is the benchmark's to state.",
+      "blurb": "A benchmark can cap how many records an answer may retrieve for any one question (cqa 0.2's retrieval_budget), so retrieving the whole graph stops passing. An attempt over the cap ends over-limit: its evidence was there, at more cost than the benchmark allows. --allow over-limit lets it through.",
       "horizon": "now",
+      "status": "done",
       "acceptance": [
         {
-          "criterion": "An attempt that retrieves more than the budget fails anchors-reached",
-          "test": "src/grade.rs::an_attempt_over_budget_fails"
+          "criterion": "An attempt that retrieves more than the budget ends over-limit, failing budget-kept",
+          "test": "src/grade.rs::an_attempt_over_budget_is_over_limit"
+        },
+        {
+          "criterion": "An attempt that retrieves exactly the budget keeps it",
+          "test": "src/grade.rs::an_attempt_retrieving_exactly_the_budget_keeps_it"
+        },
+        {
+          "criterion": "A wrong answer over budget is still wrong",
+          "test": "src/grade.rs::a_wrong_answer_over_budget_is_wrong"
+        },
+        {
+          "criterion": "Both readers read the budget",
+          "test": "src/benchmark.rs::both_readers_read_the_retrieval_budget"
+        },
+        {
+          "criterion": "Both readers refuse a budget below a question's anchors",
+          "test": "src/benchmark.rs::a_budget_below_a_questions_anchors_is_refused"
+        },
+        {
+          "criterion": "--allow over-limit lets an over-limit question through",
+          "test": "src/grade.rs::over_limit_passes_only_when_allowed"
         }
       ]
     },

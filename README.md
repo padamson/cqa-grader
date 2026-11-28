@@ -65,13 +65,17 @@ cargo install cqa-grader
 ## Usage
 
 Grade a trace against a benchmark. Exit code 0 means every question
-passed or ended in an outcome `--allow` lets through, 1 means one did not,
-2 means the inputs were unusable. By default every question must pass its
+passed, or failed only in ways `--allow` lets through, 1 means one did
+not, 2 means the inputs were unusable. By default every question must pass its
 checks. `--allow unanswered` lets through a question left unanswered (a
 closed-world negative whose records were reached, with no "none on record"
 said, or an ordered question answered with no `sequence`) and still fails
 a wrong answer or an unattempted question; it is how a benchmark's CI
-grades the baseline.
+grades the baseline. `--allow over-limit` lets through a question whose
+only fault is its cost: more records retrieved than the benchmark's
+`retrieval_budget`. Repeat `--allow` for both. A question passes only if
+every way it failed is allowed, so a negative left unanswered over budget
+needs both.
 
 ```bash
 cqa-grader grade --benchmark wine-benchmark.ttl --trace trace.json
@@ -83,7 +87,7 @@ cqa-grader grade --benchmark wine-benchmark.ttl --trace trace.json --format json
 wine-benchmark: grading cqa-grader baseline 0.1.0 over worked-example 0.2.1, requiring every question to pass, allowing unanswered
   cq-02 lookup                  ok          recall 1.00  precision 0.02  retrieved 46
   cq-03 closed_world_negative   unanswered  recall 1.00  precision 0.18  retrieved 11
-    absence-asserted: the key says none on record, and the attempt does not assert absence
+    absence-asserted (allowed): the key says none on record, and the attempt does not assert absence
   cq-04 attribution             ok          recall 1.00  precision 0.06  retrieved 47
   cq-05 synthesis               ok          recall 1.00  precision 0.13  retrieved 47
   cq-06 comparison              ok          recall 1.00  precision 0.09  retrieved 46
@@ -209,26 +213,34 @@ two.
 | `absence-warranted` | on an attempt | the attempt `asserts_absence` only if the question is a `closed_world_negative` |
 | `citations-made` | where the key expects citations or the question names `attribution` | `cited` ⊇ `expected_citations`, and for an `attribution`, `cited` is not empty |
 | `absence-asserted` | on a `closed_world_negative` | the attempt `asserts_absence` (its `unconnected_anchors` are among its expected anchors, so `anchors-reached` covers reaching them) |
+| `budget-kept` | where the benchmark sets a `retrieval_budget` | the attempt retrieved no more records than the budget |
 | `order-matched` | on a question the key orders | `sequence` holds every record the key ranks, in ascending order of its value at `ordered_by` (tied records in any order, other records anywhere) |
 
 A `lookup`, `comparison` or `synthesis` asks nothing beyond its anchors
 until cqa declares expected values.
 
-Each question ends in one of four outcomes, and the summary counts them.
+Each question ends in one of five outcomes, and the summary counts them.
 `passed`: every check did. `unanswered`: every check that failed did so by
 silence, which is a closed-world negative whose unconnected anchors were
 all reached with no absence asserted, or an ordered question answered with
 no `sequence`; the system had the records in hand and said nothing. An
 empty `sequence` is not silence: it leaves the ranked records out, so the
-order fails. `wrong`: a check failed any other way. In this tier the
+order fails. `over-limit`: the worst failure was a limit the benchmark
+sets, so the evidence was there at more cost than the benchmark allows;
+silence beside it is still over the limit, though passing the grade then
+takes both allowed. `wrong`: a check failed any
+other way, whatever else failed beside it. In this tier the
 answer is the evidence, so a false "none on record", an anchor not
 reached, a citation retrieval never reached, or an attribution without its
 citations is a wrong answer whatever the prose says. `unattempted`: the
 trace holds no attempt. The text report shows the outcome in its verdict
-column, and the JSON report carries it per question, along with the
-outcomes the grade `allowed`. Each failed check in the JSON report
-says how it failed, `silence` or `wrong`, and a question's outcome is its
-worst failure.
+column, and the JSON report carries it per question, with whether the
+grade `rejected` the question, along with the outcomes the grade
+`allowed`. Each failed check in the JSON report
+says how it failed, `silence`, `over-limit` or `wrong` from least to
+worst, and a question's outcome is its worst failure. The text report
+marks a failed check the grade allows as `(allowed)`, so under a verdict
+in capitals the lines left unmarked are why the question was rejected.
 
 Recall and precision over `expected_anchors` are reported for every
 attempt. Recall of one is what `anchors-reached` requires. Precision is
@@ -238,9 +250,11 @@ baseline.
 A benchmark here is a test suite, not a leaderboard. Wine's has six
 questions, so a pass says the system reached and cited what the key
 asks for on each of them; it is too few to rank two systems that both
-pass. Until a retrieval budget lands (see the roadmap), retrieving far
-more than an answer needs costs nothing, which is how the baseline
-passes questions with precision as low as 0.02.
+pass. A benchmark with no `retrieval_budget` charges nothing for
+retrieving far more than an answer needs, which is how the baseline
+passes wine's questions with precision as low as 0.02. One that sets a
+budget makes that cost count: every attempt is held to it, and an attempt
+over it ends `over-limit`.
 
 ### The baseline
 
@@ -251,6 +265,14 @@ every anchor in wine's benchmark with precision between 0.02 and 0.18,
 which is the point: every record an answer needs can be found by lookup
 alone, and a retriever that cannot beat those numbers has not added
 anything.
+
+`--hops` sets how many rounds of one-hop lookup it makes. Raising it
+reaches anchors further out, and retrieves more of the graph to do it, so
+on a benchmark with a `retrieval_budget` the extra rounds show up as
+`over-limit` rather than as a pass. A benchmark's CI that runs the
+baseline to show its anchors can be reached keeps the default and allows
+what it must: `--allow unanswered` for its negatives, and `--allow
+over-limit` if the baseline's reach costs more than the budget.
 
 It never says "none on record", so it leaves every closed-world negative
 unanswered (wine's cq-03, as above), which `--allow unanswered` lets

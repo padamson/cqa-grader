@@ -23,6 +23,8 @@
 //!   anchors, so `anchors-reached` is what fails when they were not
 //!   reached; a system that reaches them and says nothing has not
 //!   answered.
+//! - `budget-kept`, when the benchmark sets a `retrieval_budget`: the
+//!   attempt retrieved no more records than it.
 //! - `order-matched`, when the key orders the question (cqa's
 //!   `ordered_by`, ranking its records by their expected values at that
 //!   slot): the attempt's `sequence` gives every record the order ranks,
@@ -31,10 +33,11 @@
 //! A `lookup`, `comparison` or `synthesis` asks nothing beyond its anchors
 //! until cqa declares expected values.
 //!
-//! Every question ends in one of four [`Outcome`]s: passed, unanswered
-//! (every check that failed did so by silence), wrong, or unattempted. A
-//! grade requires every question to pass, except the outcomes it
-//! [`Allow`]s. The variants of both carry the definitions.
+//! Every question ends in one of five [`Outcome`]s: passed, unanswered
+//! (every check that failed did so by silence), over-limit (the worst
+//! failure was a limit the benchmark sets), wrong, or unattempted. A
+//! grade requires every question to pass, except for the ways of failing
+//! it [`Allow`]s. The variants of both carry the definitions.
 //!
 //! Recall and precision over `expected_anchors` are reported for every
 //! attempt as information. Recall of one is what `anchors-reached`
@@ -46,7 +49,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::benchmark::{AnswerKind, Benchmark, Order, Question};
+use crate::benchmark::{AnswerKind, Benchmark, Limits, Order, Question};
 use crate::trace::{Attempt, Graph, System, Trace, write_json};
 use crate::{Error, Result};
 
@@ -71,6 +74,8 @@ pub enum CheckName {
     AbsenceAsserted,
     /// The attempt's sequence gives the key's ranked records in its order.
     OrderMatched,
+    /// The attempt retrieved no more records than the benchmark's budget.
+    BudgetKept,
 }
 
 impl CheckName {
@@ -85,6 +90,7 @@ impl CheckName {
             CheckName::CitationsMade => "citations-made",
             CheckName::AbsenceAsserted => "absence-asserted",
             CheckName::OrderMatched => "order-matched",
+            CheckName::BudgetKept => "budget-kept",
         }
     }
 }
@@ -102,6 +108,8 @@ impl std::fmt::Display for CheckName {
 pub enum Failure {
     /// The system had the records in hand and said nothing.
     Silence,
+    /// The evidence was there, at more cost than the benchmark allows.
+    OverLimit,
     /// Any other failure.
     Wrong,
 }
@@ -135,10 +143,10 @@ impl Check {
         }
     }
 
-    /// A check failed by silence.
-    fn silence(name: CheckName, detail: impl Into<String>) -> Self {
+    /// A check that failed as `failure`.
+    fn failed(name: CheckName, failure: Failure, detail: impl Into<String>) -> Self {
         Check {
-            failure: Some(Failure::Silence),
+            failure: Some(failure),
             ..Check::new(name, false, detail)
         }
     }
@@ -176,6 +184,10 @@ pub enum Outcome {
     /// with no absence asserted, or an ordered question answered with no
     /// sequence. The system had the records in hand and said nothing.
     Unanswered,
+    /// The worst failure was a limit the benchmark sets: more records
+    /// retrieved than its budget. Whatever else held, the answer cost more
+    /// than the benchmark allows.
+    OverLimit,
     /// A check failed some other way. In this tier the answer is the
     /// evidence, so a false "none on record", an anchor not reached, a
     /// citation retrieval never reached, or an attribution without its
@@ -186,17 +198,28 @@ pub enum Outcome {
 }
 
 impl Outcome {
+    /// The outcome of a question whose worst failure is `worst`.
+    fn of(worst: Option<Failure>) -> Self {
+        match worst {
+            None => Outcome::Passed,
+            Some(Failure::Silence) => Outcome::Unanswered,
+            Some(Failure::OverLimit) => Outcome::OverLimit,
+            Some(Failure::Wrong) => Outcome::Wrong,
+        }
+    }
+
     /// The verdict column of the text report: the outcome's name, in
-    /// capitals when `allowed` rejects it, so a reader scanning for them
-    /// finds what failed the grade and nothing the grade let through.
-    fn label(self, allowed: &Allowed) -> String {
+    /// capitals when the grade rejected the question, so a reader scanning
+    /// for them finds what failed the grade and nothing it let through.
+    fn label(self, rejected: bool) -> String {
         let name = match self {
             Outcome::Passed => "ok",
             Outcome::Unanswered => "unanswered",
+            Outcome::OverLimit => "over-limit",
             Outcome::Wrong => "wrong",
             Outcome::Unattempted => "unattempted",
         };
-        if allowed.rejects(self) {
+        if rejected {
             name.to_uppercase()
         } else {
             name.to_owned()
@@ -217,6 +240,9 @@ pub enum Allow {
     /// were reached, with no absence asserted, or an ordered question
     /// answered with no sequence), so a system that abstains can pass.
     Unanswered,
+    /// A question over a limit the benchmark sets, so a system can be
+    /// graded on its evidence alone, whatever it cost.
+    OverLimit,
 }
 
 impl Allow {
@@ -224,19 +250,23 @@ impl Allow {
     pub fn as_str(self) -> &'static str {
         match self {
             Allow::Unanswered => "unanswered",
+            Allow::OverLimit => "over-limit",
         }
     }
 
-    /// The outcome it lets through.
-    fn outcome(self) -> Outcome {
+    /// The failure it lets through.
+    fn failure(self) -> Failure {
         match self {
-            Allow::Unanswered => Outcome::Unanswered,
+            Allow::Unanswered => Failure::Silence,
+            Allow::OverLimit => Failure::OverLimit,
         }
     }
 }
 
-/// The outcomes a grade lets through besides passed. Empty by default, so
-/// every question must pass.
+/// The ways of failing a grade lets through. Empty by default, so every
+/// question must pass. A question passes the grade only if every
+/// way it failed is allowed, not only its worst: a negative left
+/// unanswered and over budget needs both allowed.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Allowed(BTreeSet<Allow>);
@@ -247,9 +277,26 @@ impl Allowed {
         Allowed(allow.into_iter().collect())
     }
 
-    /// Whether a question with this outcome fails the grade.
-    pub fn rejects(&self, outcome: Outcome) -> bool {
-        outcome != Outcome::Passed && !self.0.iter().any(|a| a.outcome() == outcome)
+    /// Whether the grade lets this kind of failure through. A wrong one
+    /// never is.
+    pub fn admits(&self, failure: Failure) -> bool {
+        self.0.iter().any(|a| a.failure() == failure)
+    }
+
+    /// Whether the grade lets a failed `check` through. One that records
+    /// no failure is taken as wrong.
+    fn lets_through(&self, check: &Check) -> bool {
+        check.failure.is_some_and(|f| self.admits(f))
+    }
+
+    /// Whether `result` fails the grade: it is unattempted, or some check
+    /// on it failed in a way not allowed.
+    pub fn rejects(&self, result: &QuestionResult) -> bool {
+        result.outcome == Outcome::Unattempted
+            || result
+                .checks
+                .iter()
+                .any(|c| !c.passed && !self.lets_through(c))
     }
 
     /// What the grade requires, in words, for the text report's header.
@@ -274,6 +321,9 @@ pub struct QuestionResult {
     pub answer_kinds: Vec<AnswerKind>,
     /// How it came out.
     pub outcome: Outcome,
+    /// Whether the grade rejected it: some check on it failed in a way the
+    /// grade does not allow.
+    pub rejected: bool,
     /// How many records the attempt retrieved.
     pub retrieved: usize,
     /// Share of `expected_anchors` that were retrieved.
@@ -284,7 +334,7 @@ pub struct QuestionResult {
     pub checks: Vec<Check>,
 }
 
-/// Counts over the whole benchmark. The four outcomes partition the
+/// Counts over the whole benchmark. The five outcomes partition the
 /// questions, so they sum to `questions`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Summary {
@@ -294,6 +344,8 @@ pub struct Summary {
     pub passed: usize,
     /// Questions whose records were reached and left unanswered.
     pub unanswered: usize,
+    /// Questions whose worst failure was a limit the benchmark sets.
+    pub over_limit: usize,
     /// Questions answered wrongly.
     pub wrong: usize,
     /// Questions the trace did not attempt.
@@ -310,9 +362,10 @@ pub struct Report {
     pub graph: Graph,
     /// The system that was graded.
     pub system: System,
-    /// The outcomes besides passed the grade let through.
+    /// The ways of failing the grade let through.
     pub allowed: Allowed,
-    /// Whether every question passed or ended in an allowed outcome.
+    /// Whether every question passed, or failed only in ways the grade
+    /// allows.
     pub passed: bool,
     /// The counts.
     pub summary: Summary,
@@ -361,18 +414,24 @@ impl Report {
         let verdict_width = self
             .results
             .iter()
-            .map(|r| r.outcome.label(&self.allowed).len())
+            .map(|r| r.outcome.label(r.rejected).len())
             .max()
             .unwrap_or(0);
         for r in &self.results {
             let label = format!("{} {}", r.question, kinds_label(&r.answer_kinds));
-            let verdict = r.outcome.label(&self.allowed);
+            let verdict = r.outcome.label(r.rejected);
             out.push_str(&format!(
                 "  {label:<width$}  {verdict:<verdict_width$}  recall {:.2}  precision {:.2}  retrieved {}\n",
                 r.recall, r.precision, r.retrieved
             ));
             for c in r.checks.iter().filter(|c| !c.passed) {
-                out.push_str(&format!("    {}: {}\n", c.name, c.detail));
+                // In a rejected row, the lines left unmarked are why.
+                let mark = if self.allowed.lets_through(c) {
+                    " (allowed)"
+                } else {
+                    ""
+                };
+                out.push_str(&format!("    {}{mark}: {}\n", c.name, c.detail));
                 for m in &c.missing {
                     out.push_str(&format!("      missing <{m}>\n"));
                 }
@@ -383,9 +442,13 @@ impl Report {
         }
         let s = &self.summary;
         out.push_str(&format!(
-            "{} questions: {} passed, {} unanswered, {} wrong",
-            s.questions, s.passed, s.unanswered, s.wrong
+            "{} questions: {} passed, {} unanswered",
+            s.questions, s.passed, s.unanswered
         ));
+        if s.over_limit > 0 {
+            out.push_str(&format!(", {} over-limit", s.over_limit));
+        }
+        out.push_str(&format!(", {} wrong", s.wrong));
         if s.unattempted > 0 {
             out.push_str(&format!(", {} unattempted", s.unattempted));
         }
@@ -431,7 +494,11 @@ pub fn grade(benchmark: &Benchmark, trace: &Trace, allowed: Allowed) -> Result<R
     let results: Vec<QuestionResult> = benchmark
         .questions
         .iter()
-        .map(|q| grade_question(q, attempts.get(q.id.as_str()).copied()))
+        .map(|q| {
+            let mut r = grade_question(q, attempts.get(q.id.as_str()).copied(), benchmark.limits);
+            r.rejected = allowed.rejects(&r);
+            r
+        })
         .collect();
     let unknown_attempts: Vec<String> = attempts
         .keys()
@@ -444,6 +511,7 @@ pub fn grade(benchmark: &Benchmark, trace: &Trace, allowed: Allowed) -> Result<R
         questions: results.len(),
         passed: count(Outcome::Passed),
         unanswered: count(Outcome::Unanswered),
+        over_limit: count(Outcome::OverLimit),
         wrong: count(Outcome::Wrong),
         unattempted: count(Outcome::Unattempted),
     };
@@ -451,7 +519,7 @@ pub fn grade(benchmark: &Benchmark, trace: &Trace, allowed: Allowed) -> Result<R
         benchmark: benchmark.id.clone(),
         graph: trace.graph.clone(),
         system: trace.system.clone(),
-        passed: results.iter().all(|r| !allowed.rejects(r.outcome)),
+        passed: results.iter().all(|r| !r.rejected),
         allowed,
         summary,
         results,
@@ -459,7 +527,11 @@ pub fn grade(benchmark: &Benchmark, trace: &Trace, allowed: Allowed) -> Result<R
     })
 }
 
-fn grade_question(question: &Question, attempt: Option<&Attempt>) -> QuestionResult {
+fn grade_question(
+    question: &Question,
+    attempt: Option<&Attempt>,
+    limits: Limits,
+) -> QuestionResult {
     let answer_kinds: Vec<AnswerKind> = question.answer_kinds.iter().copied().collect();
     let Some(attempt) = attempt else {
         return QuestionResult {
@@ -467,6 +539,7 @@ fn grade_question(question: &Question, attempt: Option<&Attempt>) -> QuestionRes
             iri: question.iri.clone(),
             answer_kinds,
             outcome: Outcome::Unattempted,
+            rejected: false,
             retrieved: 0,
             recall: 0.0,
             precision: 0.0,
@@ -544,8 +617,9 @@ fn grade_question(question: &Question, attempt: Option<&Attempt>) -> QuestionRes
         checks.push(if attempt.asserts_absence {
             Check::new(CheckName::AbsenceAsserted, true, "absence asserted")
         } else {
-            Check::silence(
+            Check::failed(
                 CheckName::AbsenceAsserted,
+                Failure::Silence,
                 "the key says none on record, and the attempt does not assert absence",
             )
         });
@@ -553,12 +627,11 @@ fn grade_question(question: &Question, attempt: Option<&Attempt>) -> QuestionRes
     if let Some(order) = &question.order {
         checks.push(order_check(order, attempt.sequence.as_deref()));
     }
+    if let Some(budget) = limits.retrieval_budget {
+        checks.push(budget_check(budget, attempt.retrieved.len()));
+    }
 
-    let outcome = match checks.iter().filter_map(|c| c.failure).max() {
-        None => Outcome::Passed,
-        Some(Failure::Silence) => Outcome::Unanswered,
-        Some(Failure::Wrong) => Outcome::Wrong,
-    };
+    let outcome = Outcome::of(checks.iter().filter_map(|c| c.failure).max());
 
     let hits = attempt
         .retrieved
@@ -576,6 +649,7 @@ fn grade_question(question: &Question, attempt: Option<&Attempt>) -> QuestionRes
         iri: question.iri.clone(),
         answer_kinds,
         outcome,
+        rejected: false,
         retrieved: attempt.retrieved.len(),
         recall,
         precision,
@@ -583,11 +657,32 @@ fn grade_question(question: &Question, attempt: Option<&Attempt>) -> QuestionRes
     }
 }
 
+/// The `budget-kept` check of `retrieved` records against `budget`.
+fn budget_check(budget: usize, retrieved: usize) -> Check {
+    if retrieved <= budget {
+        Check::new(
+            CheckName::BudgetKept,
+            true,
+            format!("retrieved {retrieved} records, within the budget of {budget}"),
+        )
+    } else {
+        Check::failed(
+            CheckName::BudgetKept,
+            Failure::OverLimit,
+            format!(
+                "retrieved {retrieved} records, {} over the budget of {budget}",
+                retrieved - budget
+            ),
+        )
+    }
+}
+
 /// The `order-matched` check of `sequence` against `order`.
 fn order_check(order: &Order, sequence: Option<&[String]>) -> Check {
     let Some(sequence) = sequence else {
-        return Check::silence(
+        return Check::failed(
             CheckName::OrderMatched,
+            Failure::Silence,
             format!(
                 "the question is ordered by `{}`, and the attempt gives no sequence",
                 order.slot
@@ -752,6 +847,7 @@ mod tests {
                 questions: 6,
                 passed: 6,
                 unanswered: 0,
+                over_limit: 0,
                 wrong: 0,
                 unattempted: 0,
             }
@@ -832,7 +928,7 @@ mod tests {
         q.expected_citations.clear();
         let a = perfect(&q);
         assert!(a.cited.is_empty());
-        let r = grade_question(&q, Some(&a));
+        let r = grade_question(&q, Some(&a), Limits::default());
         let c = check(&r, CheckName::CitationsMade);
         assert!(!c.passed, "{c:?}");
         // Nothing is missing, so it failed for citing nothing.
@@ -874,7 +970,7 @@ mod tests {
         let q = b.question("cq-04").unwrap();
         let mut a = perfect(q);
         a.asserts_absence = true;
-        let r = grade_question(q, Some(&a));
+        let r = grade_question(q, Some(&a), Limits::default());
         assert!(!check(&r, CheckName::AbsenceWarranted).passed, "{r:?}");
         assert_eq!(r.outcome, Outcome::Wrong, "{r:?}");
     }
@@ -904,7 +1000,7 @@ mod tests {
         let b = wine();
         let mut q = b.question("cq-07").unwrap().clone();
         q.expected_citations.clear();
-        let r = grade_question(&q, Some(&perfect(&q)));
+        let r = grade_question(&q, Some(&perfect(&q)), Limits::default());
         let c = check(&r, CheckName::CitationsMade);
         assert!(!c.passed, "{c:?}");
         assert!(c.missing.is_empty(), "{c:?}");
@@ -913,12 +1009,7 @@ mod tests {
     #[test]
     fn precision_reports_noise_without_failing() {
         let b = wine();
-        let q = b.question("cq-02").unwrap();
-        let mut a = perfect(q);
-        for i in 0..3 {
-            a.retrieved
-                .insert(format!("https://w3id.org/wine-linkml/noise-{i}"));
-        }
+        let a = with_noise(perfect(b.question("cq-02").unwrap()), 3);
         let report = graded(&b, vec![a]);
         let r = result(&report, "cq-02");
         assert_eq!(r.outcome, Outcome::Passed);
@@ -1003,7 +1094,7 @@ mod tests {
         let b = wine();
         for id in ["cq-02", "cq-06"] {
             let q = b.question(id).unwrap();
-            let names: Vec<CheckName> = grade_question(q, Some(&perfect(q)))
+            let names: Vec<CheckName> = grade_question(q, Some(&perfect(q)), Limits::default())
                 .checks
                 .iter()
                 .map(|c| c.name)
@@ -1033,6 +1124,7 @@ mod tests {
             CitationsMade,
             AbsenceAsserted,
             OrderMatched,
+            BudgetKept,
         ] {
             assert_eq!(
                 serde_json::to_value(name).unwrap(),
@@ -1167,6 +1259,169 @@ mod tests {
         assert!(failures.is_empty(), "{failures:?}");
     }
 
+    /// Wine's benchmark with the least budget its reader would accept: its
+    /// most anchors on one question.
+    fn budgeted() -> Benchmark {
+        let b = wine();
+        let least = b.questions.iter().map(|q| q.expected_anchors.len()).max();
+        Benchmark {
+            limits: Limits {
+                retrieval_budget: least,
+            },
+            ..b
+        }
+    }
+
+    /// `a` with enough noise to retrieve `extra` records past `b`'s budget
+    /// (0 for exactly the budget).
+    fn past_budget(b: &Benchmark, a: Attempt, extra: usize) -> Attempt {
+        let noise = b.limits.retrieval_budget.unwrap() + extra - a.retrieved.len();
+        with_noise(a, noise)
+    }
+
+    /// `a` with `noise` more records retrieved.
+    fn with_noise(mut a: Attempt, noise: usize) -> Attempt {
+        a.retrieved
+            .extend((0..noise).map(|i| format!("https://w3id.org/wine-linkml/noise-{i}")));
+        a
+    }
+
+    /// A perfect attempt at cq-02, `extra` records past the budget.
+    fn cq_02_past_budget(b: &Benchmark, extra: usize) -> Attempt {
+        past_budget(b, perfect(b.question("cq-02").unwrap()), extra)
+    }
+
+    #[test]
+    fn an_attempt_over_budget_is_over_limit() {
+        let b = budgeted();
+        let report = graded(&b, vec![cq_02_past_budget(&b, 1)]);
+        let r = result(&report, "cq-02");
+        let c = check(r, CheckName::BudgetKept);
+        assert_eq!(c.failure, Some(Failure::OverLimit), "{c:?}");
+        assert_eq!(r.outcome, Outcome::OverLimit);
+    }
+
+    #[test]
+    fn an_attempt_retrieving_exactly_the_budget_keeps_it() {
+        let b = budgeted();
+        let report = graded(&b, vec![cq_02_past_budget(&b, 0)]);
+        let r = result(&report, "cq-02");
+        assert!(check(r, CheckName::BudgetKept).passed, "{r:?}");
+        assert_eq!(r.outcome, Outcome::Passed);
+    }
+
+    #[test]
+    fn a_wrong_answer_over_budget_is_wrong() {
+        let b = budgeted();
+        let mut a = cq_02_past_budget(&b, 1);
+        a.asserts_absence = true;
+        let report = graded(&b, vec![a]);
+        assert_eq!(result(&report, "cq-02").outcome, Outcome::Wrong);
+    }
+
+    #[test]
+    fn silence_over_budget_is_over_limit() {
+        // The limit is not silence, so it outranks it.
+        let b = budgeted();
+        let report = graded(&b, vec![past_budget(&b, silent_negative(&b), 1)]);
+        assert_eq!(result(&report, "cq-03").outcome, Outcome::OverLimit);
+    }
+
+    #[test]
+    fn over_limit_passes_only_when_allowed() {
+        // Every question perfect but cq-02, which is only over budget.
+        let b = budgeted();
+        let attempts: Vec<Attempt> = b
+            .questions
+            .iter()
+            .map(|q| match q.id.as_str() {
+                "cq-02" => cq_02_past_budget(&b, 1),
+                _ => perfect(q),
+            })
+            .collect();
+        let t = trace_with(&b, attempts);
+        let graded = |allowed: Allowed| grade(&b, &t, allowed).unwrap();
+        let allowed = graded(Allowed::new([Allow::OverLimit]));
+        assert!(allowed.passed, "{}", allowed.to_text());
+        assert!(!result(&allowed, "cq-02").rejected);
+        let other = graded(unanswered());
+        assert!(!other.passed, "{}", other.to_text());
+        assert!(result(&other, "cq-02").rejected);
+    }
+
+    #[test]
+    fn a_failed_check_the_grade_allows_is_marked_in_the_text() {
+        let b = wine();
+        let t = trace_with(&b, vec![silent_negative(&b)]);
+        let text = |allowed: Allowed| grade(&b, &t, allowed).unwrap().to_text();
+        let allowed = text(unanswered());
+        assert!(
+            allowed.contains("absence-asserted (allowed): "),
+            "{allowed}"
+        );
+        let rejected = text(Allowed::default());
+        assert!(rejected.contains("absence-asserted: "), "{rejected}");
+    }
+
+    #[test]
+    fn a_failed_check_recording_no_failure_is_rejected() {
+        // `grade` never builds one; a report read back or built by hand can.
+        let b = wine();
+        let report = graded(&b, vec![false_absence(&b)]);
+        let mut r = result(&report, "cq-04").clone();
+        for c in &mut r.checks {
+            c.failure = None;
+        }
+        assert!(everything().rejects(&r), "{r:?}");
+    }
+
+    #[test]
+    fn an_unattempted_result_with_no_checks_is_rejected() {
+        let b = wine();
+        let report = graded(&b, Vec::new());
+        let mut r = report.results[0].clone();
+        r.checks.clear();
+        assert!(everything().rejects(&r), "{r:?}");
+    }
+
+    #[test]
+    fn silence_over_budget_needs_both_allowed() {
+        // Allowing its worst failure alone would let more retrieval pass
+        // an answer the same silence within budget fails.
+        let b = budgeted();
+        let t = trace_with(&b, vec![past_budget(&b, silent_negative(&b), 1)]);
+        let rejected = |allowed: Allowed| {
+            let report = grade(&b, &t, allowed).unwrap();
+            result(&report, "cq-03").rejected
+        };
+        assert!(rejected(Allowed::new([Allow::OverLimit])));
+        assert!(rejected(unanswered()));
+        assert!(!rejected(Allowed::new([
+            Allow::Unanswered,
+            Allow::OverLimit
+        ])));
+    }
+
+    #[test]
+    fn the_summary_line_counts_over_limit_only_when_there_is_some() {
+        let b = budgeted();
+        let all = |extra| -> Vec<Attempt> {
+            b.questions
+                .iter()
+                .map(|q| match q.id.as_str() {
+                    "cq-02" => cq_02_past_budget(&b, extra),
+                    _ => perfect(q),
+                })
+                .collect()
+        };
+        let over = graded(&b, all(1));
+        assert_eq!(over.summary.over_limit, 1);
+        let text = over.to_text();
+        assert!(text.contains(", 1 over-limit, "), "{text}");
+        let within = graded(&b, all(0)).to_text();
+        assert!(!within.contains("over-limit"), "{within}");
+    }
+
     #[test]
     fn an_abstention_with_another_failure_is_wrong() {
         // Silence excuses only itself, so a second failure of another kind
@@ -1198,6 +1453,7 @@ mod tests {
                 questions: 6,
                 passed: 1,
                 unanswered: 1,
+                over_limit: 0,
                 wrong: 1,
                 unattempted: 3,
             }
@@ -1230,32 +1486,42 @@ mod tests {
     #[test]
     fn an_allowed_outcome_is_labelled_as_allow_spells_it() {
         for &allow in <Allow as clap::ValueEnum>::value_variants() {
-            let label = allow.outcome().label(&Allowed::new([allow]));
+            let label = Outcome::of(Some(allow.failure())).label(false);
             assert_eq!(label, allow.as_str(), "{allow:?}");
         }
     }
 
     #[test]
     fn unanswered_passes_only_when_allowed() {
-        assert!(!unanswered().rejects(Outcome::Unanswered));
-        assert!(Allowed::default().rejects(Outcome::Unanswered));
+        assert!(unanswered().admits(Failure::Silence));
+        assert!(!Allowed::default().admits(Failure::Silence));
     }
 
     #[test]
     fn a_wrong_answer_is_never_allowed() {
-        assert!(everything().rejects(Outcome::Wrong));
+        assert!(!everything().admits(Failure::Wrong));
     }
 
     #[test]
     fn an_unattempted_question_is_never_allowed() {
         // Allowing it would pass an empty trace.
-        assert!(everything().rejects(Outcome::Unattempted));
+        let b = wine();
+        let report = grade(&b, &trace_with(&b, Vec::new()), everything()).unwrap();
+        assert!(!report.passed, "{}", report.to_text());
     }
 
     #[test]
     fn a_passed_question_is_never_rejected() {
-        assert!(!Allowed::default().rejects(Outcome::Passed));
-        assert!(!everything().rejects(Outcome::Passed));
+        let b = wine();
+        let report = graded(&b, b.questions.iter().map(perfect).collect());
+        assert!(
+            report
+                .results
+                .iter()
+                .all(|r| !Allowed::default().rejects(r)),
+            "{}",
+            report.to_text()
+        );
     }
 
     #[test]
@@ -1328,7 +1594,7 @@ mod tests {
             sequence: sequence.map(|s| s.iter().map(|r| iri(r)).collect()),
             ..perfect(q)
         };
-        grade_question(q, Some(&attempt))
+        grade_question(q, Some(&attempt), Limits::default())
     }
 
     #[test]
@@ -1381,7 +1647,10 @@ mod tests {
         let q = &b.questions[0];
         let mut attempt = perfect(q);
         attempt.retrieved.remove(&iri("a"));
-        assert_eq!(grade_question(q, Some(&attempt)).outcome, Outcome::Wrong);
+        assert_eq!(
+            grade_question(q, Some(&attempt), Limits::default()).outcome,
+            Outcome::Wrong
+        );
     }
 
     #[test]
@@ -1411,7 +1680,10 @@ mod tests {
         // lowest tier or the highest would fail one of them.
         attempt.sequence = Some(["x", "a", "y", "b", "x2"].map(iri).to_vec());
         attempt.retrieved.insert(iri("x2"));
-        assert_eq!(grade_question(q, Some(&attempt)).outcome, Outcome::Passed);
+        assert_eq!(
+            grade_question(q, Some(&attempt), Limits::default()).outcome,
+            Outcome::Passed
+        );
     }
 
     #[test]
@@ -1470,7 +1742,7 @@ mod tests {
             asserts_absence: false,
             ..perfect(&q)
         };
-        let r = grade_question(&q, Some(&attempt));
+        let r = grade_question(&q, Some(&attempt), Limits::default());
         let failed: Vec<CheckName> = r
             .checks
             .iter()

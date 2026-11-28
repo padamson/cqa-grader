@@ -35,7 +35,7 @@ mod rdf;
 pub mod trace;
 
 pub use baseline::Baseline;
-pub use benchmark::{AnswerKind, Benchmark, Order, Question, Refusal, Unread};
+pub use benchmark::{AnswerKind, Benchmark, Limits, Order, Question, Refusal, Unread};
 pub use grade::{
     Allow, Allowed, Check, CheckName, Failure, Outcome, QuestionResult, Report, Summary, grade,
 };

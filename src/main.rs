@@ -16,8 +16,8 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Score a system against a benchmark: the trace it wrote, or the
-    /// naive baseline run here. Exits 1 unless every question passes or
-    /// ends in an outcome `--allow` lets through.
+    /// naive baseline run here. Exits 1 unless every question passes, or
+    /// fails only in ways `--allow` lets through.
     #[command(group(ArgGroup::new("system").required(true).args(["trace", "baseline"])))]
     Grade {
         #[command(flatten)]
@@ -94,8 +94,9 @@ struct Retrieval {
 /// What a grade lets through, and how the report is given.
 #[derive(Args)]
 struct Judge {
-    /// An outcome besides passed to let through; repeat for more. By
-    /// default every question must pass.
+    /// A way of failing to let through; repeat for more. A question
+    /// passes only if every way it failed is allowed. By default every
+    /// question must pass.
     #[arg(long, value_enum)]
     allow: Vec<Allow>,
     /// Superseded by `--allow`. Kept, hidden, until
@@ -238,8 +239,8 @@ impl Judge {
         };
         let (allowed, advice) = match require {
             Require::NoWrongAnswers => (
-                Allowed::new([Allow::Unanswered]),
-                "--require is superseded; use --allow unanswered",
+                Allowed::new([Allow::Unanswered, Allow::OverLimit]),
+                "--require is superseded; use --allow unanswered --allow over-limit",
             ),
             Require::Answered => (
                 Allowed::default(),
@@ -333,6 +334,10 @@ mod tests {
             allowed(&["--allow", "unanswered"]),
             Allowed::new([Allow::Unanswered])
         );
+        assert_eq!(
+            allowed(&["--allow", "over-limit", "--allow", "unanswered"]),
+            Allowed::new([Allow::Unanswered, Allow::OverLimit])
+        );
     }
 
     #[test]
@@ -340,7 +345,7 @@ mod tests {
         // Retire with the flag (see `Judge::require`).
         assert_eq!(
             allowed(&["--require", "no-wrong-answers"]),
-            allowed(&["--allow", "unanswered"])
+            allowed(&["--allow", "unanswered", "--allow", "over-limit"])
         );
         assert_eq!(allowed(&["--require", "answered"]), Allowed::default());
     }

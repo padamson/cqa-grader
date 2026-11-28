@@ -29,7 +29,7 @@ pub fn Features() -> impl IntoView {
                 <FeatureCard
                     id="feature-exit-codes"
                     title="Exit codes and reports"
-                    blurb="0 when every question passes or ends in an outcome --allow lets through (with --allow unanswered, a question left unanswered), 1 when one doesn't, and 2 when the input can't be graded: a trace for another benchmark or run over another graph, a field the format doesn't define, or two attempts at one question. --report also writes the grade as JSON."
+                    blurb="0 when every question passes, or fails only in ways --allow lets through (with --allow unanswered, by being left unanswered), 1 when one doesn't, and 2 when the input can't be graded: a trace for another benchmark or run over another graph, a field the format doesn't define, or two attempts at one question. --report also writes the grade as JSON."
                 />
                 <FeatureCard
                     id="feature-baseline"

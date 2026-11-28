@@ -45,6 +45,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   passes with `--allow unanswered`; one out of order, or missing a
   ranked record (an empty `sequence` misses them all), is `wrong`. Every
   record in a `sequence` must have been retrieved (`sequence-grounded`).
+- A benchmark's retrieval budget: both readers read cqa 0.2's optional
+  `retrieval_budget` (`Limits::retrieval_budget`), a whole number of at
+  least 1, and refuse one below a question's count of anchors, since no
+  answer could pass it. Where it is set, `budget-kept` checks each attempt
+  retrieved no more records than the budget, and an attempt over it fails
+  as `over-limit`: a fifth outcome (`Outcome::OverLimit`), worse than
+  unanswered and better than wrong, counted in the summary and let through
+  by `--allow over-limit`. A question passes only if every way it failed
+  is allowed, not only its worst, and each result records whether the
+  grade `rejected` it. The benchmark's limits are `Benchmark::limits`
+  (`Limits`).
 - The trace format (`Trace`, `Attempt`, `System`), with a generated JSON
   Schema in `schemas/trace.schema.json`.
 - Trace format 0.2: an attempt's optional `sequence` lists the records
@@ -84,20 +95,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `--graph`. Files that name more than one dataset are refused. For a graph
   with no node, `--dataset` and `--dataset-version` name it; beside a node
   they must agree with it, or the baseline exits 2.
-- Each question ends `passed`, `unanswered`, `wrong`, or `unattempted`
-  (`Outcome`), and the summary counts them; the outcome replaces the
-  report's per-question `passed` flag and its `failed` count. Unanswered
-  is a question whose every failed check failed by silence: a closed-world
-  negative whose records were reached with no absence asserted, or an
-  ordered question with no `sequence`. Any other failure is a wrong
-  answer. A grade requires every question to pass, except the outcomes it
-  allows (`Allowed`, a set of `Allow`): `--allow unanswered` lets the
+- Each question ends `passed`, `unanswered`, `over-limit`, `wrong`, or
+  `unattempted` (`Outcome`), and the summary counts them; the outcome
+  replaces the report's per-question `passed` flag and its `failed` count.
+  Unanswered is a question whose every failed check failed by silence: a
+  closed-world negative whose records were reached with no absence
+  asserted, or an ordered question with no `sequence`. Over-limit is
+  below, with the retrieval budget. Any other failure is a wrong answer.
+  A grade requires every question to pass, except for the ways of failing
+  it allows (`Allowed`, a set of `Allow`): `--allow unanswered` lets the
   unanswered through and still fails a wrong answer or an unattempted
   question, so the baseline passes over wine with it. The report records
-  what was allowed, and the text report names it in its header and the
-  outcome in its verdict column. `--require no-wrong-answers`, an earlier
-  spelling, still reads as `--allow unanswered`, and `--require answered`
-  as allowing nothing.
+  what was allowed, and the text report names it in its header, the
+  outcome in its verdict column, and each failed check the grade allows
+  as `(allowed)`. `--require`, an earlier spelling, still reads, with a
+  warning: `no-wrong-answers` as `--allow unanswered --allow over-limit`,
+  and `answered` as allowing nothing.
 - Unusable input is refused with exit code 2 rather than graded: a
   benchmark question missing its id, text or ground truth, two questions
   sharing an id, a closed-world negative with no unconnected anchors, a

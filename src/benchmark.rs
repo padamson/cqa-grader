@@ -139,8 +139,19 @@ pub struct Benchmark {
     /// The version of that dataset: cqa 0.1's `target_dataset_version`, or
     /// the entry's `version`.
     pub target_dataset_version: String,
+    /// The limits it sets on what any answer may cost.
+    pub limits: Limits,
     /// The questions, in `cqa:id` order.
     pub questions: Vec<Question>,
+}
+
+/// The limits a benchmark sets on what any answer may cost, each unset
+/// unless the benchmark sets it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Limits {
+    /// The most records an answer may retrieve for any one question (cqa
+    /// 0.2's `retrieval_budget`).
+    pub retrieval_budget: Option<usize>,
 }
 
 /// Why a benchmark was refused: it could not be read whole, or it holds a
@@ -289,6 +300,33 @@ pub enum Refusal {
         question: String,
         /// The record.
         record: String,
+    },
+    /// A value outside the range its slot allows.
+    #[error("{record}: `{slot}` is {value}; it must be {range}")]
+    OutOfRange {
+        /// The record's id.
+        record: String,
+        /// The slot.
+        slot: &'static str,
+        /// The value as written.
+        value: String,
+        /// What the slot allows, in words.
+        range: &'static str,
+    },
+    /// A question with more anchors than the benchmark's retrieval budget,
+    /// so no answer could reach them all within it.
+    #[error(
+        "{question}: has {anchors} expected anchors, its citations and unconnected \
+         anchors counted, more than the benchmark's retrieval_budget of {budget}"
+    )]
+    BudgetBelowAnchors {
+        /// The question's id.
+        question: String,
+        /// How many anchors it has, citations and unconnected anchors
+        /// folded in.
+        anchors: usize,
+        /// The budget.
+        budget: usize,
     },
     /// An ordered question with fewer than two records valued at its
     /// ordering slot, so there is no order to check.
@@ -548,6 +586,7 @@ impl Benchmark {
             entries,
         )?;
 
+        let retrieval_budget = budget(&id, number(benchmark, "retrieval_budget")?)?;
         Benchmark {
             id,
             name: single(benchmark, "name")?,
@@ -555,6 +594,7 @@ impl Benchmark {
             target_schema_version: required(benchmark, "target_schema_version")?,
             target_dataset: target.dataset,
             target_dataset_version: target.dataset_version,
+            limits: Limits { retrieval_budget },
             iri: instance_iri_string(&loaded.schema, benchmark),
             questions,
         }
@@ -723,6 +763,9 @@ impl Benchmark {
             }
         }
         turtle_orders(store, &iri, &mut questions)?;
+        // After the target and the questions, as the YAML reader reads it,
+        // so a key with a bad budget and another fault is refused alike.
+        let retrieval_budget = budget(&id, turtle_one(store, &iri, &id, "retrieval_budget")?)?;
 
         Benchmark {
             id,
@@ -732,6 +775,7 @@ impl Benchmark {
             target_schema_version,
             target_dataset: target.dataset,
             target_dataset_version: target.dataset_version,
+            limits: Limits { retrieval_budget },
             questions: questions.into_values().collect(),
         }
         .checked()
@@ -755,6 +799,16 @@ impl Benchmark {
                 .cloned()
                 .collect();
             question.expected_anchors.extend(extra);
+            if let Some(budget) = self.limits.retrieval_budget
+                && question.expected_anchors.len() > budget
+            {
+                return Err(Refusal::BudgetBelowAnchors {
+                    question: question.id.clone(),
+                    anchors: question.expected_anchors.len(),
+                    budget,
+                }
+                .into());
+            }
             if question.answer_kinds.is_empty() {
                 return Err(Refusal::missing(&question.id, "answer_kind").into());
             }
@@ -853,6 +907,38 @@ fn one_target(
 /// own in either form.
 fn entry_name(benchmark: &str) -> String {
     format!("{benchmark}'s target dataset")
+}
+
+/// The one value at `cqa:{slot}` on the record at `iri`, as its text, if
+/// it has one. Values are counted as terms, so `4` and `4.0`, which read
+/// as the same text, are two, as the YAML reader counts them.
+fn turtle_one(
+    store: &Store,
+    iri: &str,
+    record: &str,
+    slot: &'static str,
+) -> Result<Option<String>> {
+    let rows = select(
+        store,
+        &format!(
+            "PREFIX cqa: <{CQA}>
+             SELECT (COUNT(DISTINCT ?v) AS ?n) (SAMPLE(?v) AS ?one) WHERE {{
+               <{iri}> cqa:{slot} ?v .
+             }}"
+        ),
+    )?;
+    let Some(row) = rows.first() else {
+        return Ok(None);
+    };
+    match row.get("n").as_deref() {
+        None | Some("0") => Ok(None),
+        Some("1") => Ok(row.get("one")),
+        Some(_) => Err(Refusal::MoreThanOne {
+            record: record.into(),
+            slot,
+        }
+        .into()),
+    }
 }
 
 /// The entries of `cqa:target_datasets` on the benchmark at `iri`, one per
@@ -1249,6 +1335,13 @@ fn values(record: &Instance, slot: &'static str) -> Result<Vec<String>> {
 
 /// `values`, with a refusal naming the record `name` rather than its id.
 fn values_as(record: &Instance, name: &str, slot: &'static str) -> Result<Vec<String>> {
+    texts(record, name, slot, false)
+}
+
+/// A record's values at `slot`, as text. An unquoted number or boolean is
+/// read as panschema renders it when `scalars` is set, and refused as
+/// unquoted otherwise.
+fn texts(record: &Instance, name: &str, slot: &'static str, scalars: bool) -> Result<Vec<String>> {
     let Some(found) = record.slot_values.iter().find(|v| v.slot == slot) else {
         return Ok(Vec::new());
     };
@@ -1258,6 +1351,7 @@ fn values_as(record: &Instance, name: &str, slot: &'static str) -> Result<Vec<St
         .map(|value| match value {
             InstanceValue::Scalar(ScalarValue::String(s)) => Ok(s.clone()),
             InstanceValue::Reference { target, .. } => Ok(target.clone()),
+            InstanceValue::Scalar(scalar) if scalars => Ok(scalar_to_display(scalar)),
             InstanceValue::Scalar(scalar) => Err(Refusal::Unquoted {
                 record: name.into(),
                 slot,
@@ -1274,6 +1368,30 @@ fn values_as(record: &Instance, name: &str, slot: &'static str) -> Result<Vec<St
         .collect()
 }
 
+/// A record's one value at `slot` written as a number, as its text: YAML
+/// reads an unquoted `4` as a number, where `values` wants text. A quoted
+/// one reads too, as the Turtle reader reads any literal's text, and a
+/// float reads by value, as it reads a decimal, so `4.0` is `4`.
+fn number(record: &Instance, slot: &'static str) -> Result<Option<String>> {
+    one(texts(record, &record.id, slot, true)?, &record.id, slot)
+}
+
+/// The benchmark's `retrieval_budget`, from its text: a whole number of
+/// at least 1.
+fn budget(benchmark: &str, text: Option<String>) -> Result<Option<usize>> {
+    text.map(|t| match t.parse::<usize>() {
+        Ok(n) if n >= 1 => Ok(n),
+        _ => Err(Refusal::OutOfRange {
+            record: benchmark.into(),
+            slot: "retrieval_budget",
+            value: t,
+            range: "a whole number of at least 1",
+        }
+        .into()),
+    })
+    .transpose()
+}
+
 /// A record's one value at `slot`, which it must have.
 fn required(record: &Instance, slot: &'static str) -> Result<String> {
     single(record, slot)?.ok_or_else(|| Refusal::missing(&record.id, slot).into())
@@ -1286,7 +1404,12 @@ fn single(record: &Instance, slot: &'static str) -> Result<Option<String>> {
 
 /// `single`, with a refusal naming the record `name` rather than its id.
 fn single_as(record: &Instance, name: &str, slot: &'static str) -> Result<Option<String>> {
-    let mut found = values_as(record, name, slot)?;
+    one(values_as(record, name, slot)?, name, slot)
+}
+
+/// The one value in `found`, refusing two or more as a record `name` with
+/// more than one at `slot`.
+fn one(mut found: Vec<String>, name: &str, slot: &'static str) -> Result<Option<String>> {
     if found.len() > 1 {
         return Err(Refusal::MoreThanOne {
             record: name.into(),
@@ -2047,6 +2170,132 @@ competency_question_answers:
         );
     }
 
+    /// `yaml` with `slot: value` on its benchmark.
+    fn yaml_setting(yaml: &str, slot: &str, value: &str) -> String {
+        yaml.replacen("id: b\n", &format!("id: b\n{slot}: {value}\n"), 1)
+    }
+
+    /// `ttl` with `cqa:{slot} value` on its benchmark.
+    fn turtle_setting(ttl: &str, slot: &str, value: &str) -> String {
+        ttl.replacen(
+            "cqa:id \"b\" ;",
+            &format!("cqa:id \"b\" ; cqa:{slot} {value} ;"),
+            1,
+        )
+    }
+
+    /// `yaml` read against cqa 0.2 and `ttl` read as Turtle, which must
+    /// give the same benchmark or the same refusal. `what` names the case
+    /// in a failure.
+    fn read_both(yaml: &str, ttl: &str, what: &str) -> Result<Benchmark> {
+        let yaml = from_yaml_0_2(yaml);
+        let turtle = Benchmark::from_turtle(ttl);
+        match (&yaml, &turtle) {
+            (Ok(y), Ok(t)) => assert_eq!(y, t, "the readers disagree on {what}"),
+            (Err(Error::Benchmark(y)), Err(Error::Benchmark(t))) => {
+                assert_eq!(y, t, "the readers refuse {what} differently")
+            }
+            _ => panic!("one reader refuses {what}: {yaml:?} against {turtle:?}"),
+        }
+        yaml
+    }
+
+    /// The benchmark `values` keys, with `slot` set to `value`, as both
+    /// readers read it.
+    fn read_setting(values: &[(&str, &str, &str)], slot: &str, value: &str) -> Result<Benchmark> {
+        read_both(
+            &yaml_setting(&yaml_key(values, &[]), slot, value),
+            &turtle_setting(&turtle_key(values, &[]), slot, value),
+            &format!("{slot} {value}"),
+        )
+    }
+
+    #[test]
+    fn both_readers_read_the_retrieval_budget() {
+        for value in ["4", "4.0", "\"4\""] {
+            let b = read_setting(&TWO, "retrieval_budget", value).unwrap();
+            assert_eq!(b.limits.retrieval_budget, Some(4), "{value}");
+        }
+    }
+
+    #[test]
+    fn a_benchmark_with_no_budget_has_none() {
+        let b = from_yaml_0_2(&yaml_key(&TWO, &[])).unwrap();
+        assert_eq!(b.limits.retrieval_budget, None);
+    }
+
+    #[test]
+    fn a_budget_that_is_not_a_whole_number_of_at_least_one_is_refused() {
+        for value in ["2.5", "0", "-1", "true"] {
+            let r = refusal(read_setting(&TWO, "retrieval_budget", value));
+            assert!(
+                matches!(&r, Refusal::OutOfRange { record, slot: "retrieval_budget", value: v, .. }
+                    if record == "b" && v == value),
+                "{value}: {r:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_bad_budget_beside_an_unknown_kind_is_refused_alike() {
+        // Each reader names the kind as written, a name or an IRI, so the
+        // refusals agree on their variant, not on every field.
+        let yaml = yaml_setting(&yaml_key(&TWO, &[]), "retrieval_budget", "0")
+            .replace("[lookup]", "[nonsense]");
+        let ttl = turtle_setting(&turtle_key(&TWO, &[]), "retrieval_budget", "0")
+            .replace("AnswerKindEnum#lookup", "AnswerKindEnum#nonsense");
+        for r in [refusal(from_yaml_0_2(&yaml)), turtle_refused(&ttl)] {
+            assert!(matches!(r, Refusal::UnknownAnswerKind { .. }), "{r:?}");
+        }
+    }
+
+    #[test]
+    fn two_budgets_are_refused_though_they_read_as_one_number() {
+        let yaml = yaml_setting(&yaml_key(&TWO, &[]), "retrieval_budget", "[4, 4.0]");
+        let ttl = turtle_setting(&turtle_key(&TWO, &[]), "retrieval_budget", "4, 4.0");
+        assert_eq!(
+            refusal(read_both(&yaml, &ttl, "two budgets")),
+            Refusal::MoreThanOne {
+                record: "b".into(),
+                slot: "retrieval_budget",
+            }
+        );
+    }
+
+    #[test]
+    fn a_budget_below_a_questions_anchors_is_refused() {
+        assert_eq!(
+            refusal(read_setting(&TWO, "retrieval_budget", "1")),
+            Refusal::BudgetBelowAnchors {
+                question: "q1".into(),
+                anchors: 2,
+                budget: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn citations_count_among_the_anchors_a_budget_must_cover() {
+        let yaml = yaml_targeting(YAML_TARGET).replace(
+            "    expected_anchors: [r1]\n",
+            "    expected_anchors: [r1]\n    expected_citations: [r2]\n",
+        );
+        assert_eq!(
+            refusal(from_yaml_0_2(&yaml_setting(&yaml, "retrieval_budget", "1"))),
+            Refusal::BudgetBelowAnchors {
+                question: "q1".into(),
+                anchors: 2,
+                budget: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn a_budget_equal_to_a_questions_anchors_is_read() {
+        let b = read_setting(&TWO, "retrieval_budget", "2").unwrap();
+        assert_eq!(b.limits.retrieval_budget, Some(2));
+    }
+
     /// The test benchmarks' target schema, which bare records expand against.
     pub(crate) const S: &str = "https://example.org/s/";
 
@@ -2120,10 +2369,9 @@ competency_question_answers:
 
     /// The order both readers give `values`, which they must agree on.
     fn order(values: &[(&str, &str, &str)]) -> Order {
-        let yaml = from_yaml_0_2(&yaml_ordered(values)).unwrap();
-        let turtle = Benchmark::from_turtle(&turtle_ordered(values)).unwrap();
-        assert_eq!(yaml, turtle, "the readers disagree on {values:?}");
-        yaml.questions[0].order.clone().unwrap()
+        let what = format!("{values:?}");
+        let b = read_both(&yaml_ordered(values), &turtle_ordered(values), &what).unwrap();
+        b.questions[0].order.clone().unwrap()
     }
 
     /// `records` as one tier of IRIs into the test benchmark's target.
@@ -2133,13 +2381,12 @@ competency_question_answers:
 
     /// Why both readers refuse `values`, which must be the same refusal.
     fn order_refused(values: &[(&str, &str, &str)]) -> Refusal {
-        let yaml = refusal(from_yaml_0_2(&yaml_ordered(values)));
-        assert_eq!(
-            yaml,
-            turtle_refused(&turtle_ordered(values)),
-            "the readers refuse {values:?} differently"
-        );
-        yaml
+        let what = format!("{values:?}");
+        refusal(read_both(
+            &yaml_ordered(values),
+            &turtle_ordered(values),
+            &what,
+        ))
     }
 
     #[test]
