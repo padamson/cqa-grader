@@ -82,7 +82,7 @@ cqa-grader grade --benchmark wine-benchmark.ttl --trace trace.json --format json
 wine-benchmark: grading cqa-grader baseline 0.1.0 over worked-example 0.2.1, requiring no wrong answers
   cq-02 lookup                  ok          recall 1.00  precision 0.02  retrieved 46
   cq-03 closed_world_negative   unanswered  recall 1.00  precision 0.18  retrieved 11
-    closed_world_negative: unconnected anchors reached but the attempt does not assert absence
+    absence-asserted: the key says none on record, and the attempt does not assert absence
   cq-04 attribution             ok          recall 1.00  precision 0.06  retrieved 47
   cq-05 synthesis               ok          recall 1.00  precision 0.13  retrieved 47
   cq-06 comparison              ok          recall 1.00  precision 0.09  retrieved 46
@@ -177,29 +177,41 @@ the target graph, exactly as the benchmark writes its anchors.
 `asserts_absence` is how a system says "none on record", which is what a
 closed-world negative is graded on. `answer` (optional) is the prose answer,
 unread by this tier. `sequence` (optional) lists the records the answer
-gives, in the order it gives them, for a question the key orders, with no
-record twice. It is new in format 0.2; the grader still reads a 0.1 trace,
+gives, in the order it gives them, with no record twice. A question the
+key orders is graded on it; on any other question it is only checked for
+grounding (below). It is new in format 0.2; the grader still reads a 0.1 trace,
 and refuses one that carries a `sequence`. The schema is in
 [schemas/trace.schema.json](schemas/trace.schema.json).
 
 ### The checks
 
-Every question gets four base checks, then one per answer kind it
-names. An attempt that gives a `sequence` gets `sequence-grounded`, and a
-question the key orders gets `order`. All must pass.
+Each check is named for what it claims, so one that passes states a fact
+about the attempt. A question gets the checks its key calls for, and all
+of them must pass.
 
-| Check | Passes when |
-|---|---|
-| `attempted` | the trace holds an attempt at the question |
-| `anchors-reached` | `retrieved` ⊇ `expected_anchors` |
-| `citations-grounded` | `cited` ⊆ `retrieved` |
-| `no-false-absence` | the attempt `asserts_absence` only if the question is a `closed_world_negative` |
-| `sequence-grounded` | `sequence` ⊆ `retrieved`, for an attempt that gives a `sequence` |
-| `lookup`, `comparison`, `synthesis` | `anchors-reached` passes (no further check until cqa declares expected values) |
-| `attribution` | `cited` ⊇ `expected_citations`, and `cited` is not empty |
-| `closed_world_negative` | every `unconnected_anchors` record was retrieved, and the attempt `asserts_absence` |
-| `citations-rest` | `cited` ⊇ `expected_citations`, for a question with citations that does not name `attribution` |
-| `order` | `sequence` holds every record the key ranks, in ascending order of its value at `ordered_by` (tied records in any order, other records anywhere), for an ordered question |
+Two terms carry most of the table. A record is *grounded* when the
+attempt retrieved it. A trace is the system's own account of what it did,
+so a record it cites or lists in its `sequence` without having retrieved
+it was made up, whatever the key says. The `-grounded` checks catch that
+without reading the key. A question's *order* is the key's: cqa's
+`ordered_by` names a slot, and the key's expected values at that slot rank
+the question's records, ascending, with equal values tied. The attempt's
+`sequence` is its answer to that order, and `order-matched` compares the
+two.
+
+| Check | Runs | Passes when |
+|---|---|---|
+| `question-attempted` | always | the trace holds an attempt at the question |
+| `anchors-reached` | on an attempt | `retrieved` ⊇ `expected_anchors` |
+| `citations-grounded` | on an attempt | `cited` ⊆ `retrieved` |
+| `sequence-grounded` | on an attempt that gives a `sequence` | `sequence` ⊆ `retrieved` |
+| `absence-warranted` | on an attempt | the attempt `asserts_absence` only if the question is a `closed_world_negative` |
+| `citations-made` | where the key expects citations or the question names `attribution` | `cited` ⊇ `expected_citations`, and for an `attribution`, `cited` is not empty |
+| `absence-asserted` | on a `closed_world_negative` | the attempt `asserts_absence` (its `unconnected_anchors` are among its expected anchors, so `anchors-reached` covers reaching them) |
+| `order-matched` | on a question the key orders | `sequence` holds every record the key ranks, in ascending order of its value at `ordered_by` (tied records in any order, other records anywhere) |
+
+A `lookup`, `comparison` or `synthesis` asks nothing beyond its anchors
+until cqa declares expected values.
 
 Each question ends in one of four outcomes, and the summary counts them.
 `passed`: every check did. `unanswered`: every check that failed did so by
@@ -213,7 +225,9 @@ reached, a citation retrieval never reached, or an attribution without its
 citations is a wrong answer whatever the prose says. `unattempted`: the
 trace holds no attempt. The text report shows the outcome in its verdict
 column, and the JSON report carries it per question, along with the
-requirement the grade was held to.
+requirement the grade was held to. Each failed check in the JSON report
+says how it failed, `silence` or `wrong`, and a question's outcome is its
+worst failure.
 
 Recall and precision over `expected_anchors` are reported for every
 attempt. Recall of one is what `anchors-reached` requires. Precision is

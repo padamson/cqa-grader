@@ -31,10 +31,10 @@ use crate::{Error, Result};
 
 const CQA: &str = "https://w3id.org/cqa/";
 
-/// The kinds of answering a question calls for, one per check.
+/// The kinds of answering a question calls for.
 ///
-/// Mirrors `cqa:AnswerKindEnum`. Every kind a question names is a separate
-/// check, and all of them must pass.
+/// Mirrors `cqa:AnswerKindEnum`. A kind decides which checks a question
+/// gets, not a check of its own (see [`crate::grade`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AnswerKind {

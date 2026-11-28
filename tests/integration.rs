@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use cqa_grader::{AnswerKind, Baseline, Benchmark, Order, Outcome, Require, grade};
+use cqa_grader::{AnswerKind, Baseline, Benchmark, CheckName, Order, Outcome, Require, grade};
 
 mod common;
 
@@ -36,15 +36,15 @@ fn the_baseline_leaves_only_closed_world_negatives_unanswered() {
         .unwrap();
     let report = grade(&benchmark, &trace, Require::Answered).unwrap();
     for r in &report.results {
-        let failed: Vec<&str> = r
+        let failed: Vec<CheckName> = r
             .checks
             .iter()
             .filter(|c| !c.passed)
-            .map(|c| c.name.as_str())
+            .map(|c| c.name)
             .collect();
         let negative = r.answer_kinds.contains(&AnswerKind::ClosedWorldNegative);
-        let (expected_failed, expected_outcome): (&[&str], Outcome) = if negative {
-            (&["closed_world_negative"], Outcome::Unanswered)
+        let (expected_failed, expected_outcome): (&[CheckName], Outcome) = if negative {
+            (&[CheckName::AbsenceAsserted], Outcome::Unanswered)
         } else {
             (&[], Outcome::Passed)
         };

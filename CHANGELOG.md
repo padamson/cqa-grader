@@ -38,7 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - A refused benchmark is `Error::Benchmark(Refusal)`, with a variant for
   each reason and, for a partial LinkML load, an `Unread` for each part
   the load read past.
-- An ordered question's `order` check: the attempt's `sequence` gives
+- An ordered question's `order-matched` check: the attempt's `sequence` gives
   every record the key ranks, ascending by its value at `ordered_by`, with
   tied records in any order and other records anywhere. An ordered
   question answered with no `sequence` ends `unanswered`, so the baseline
@@ -52,11 +52,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   the baseline's included, are written as 0.2 with no sequence. A 0.1
   trace still reads, and one carrying a `sequence` is refused, as is a
   sequence that lists a record twice.
-- `grade`: four base checks per question (`attempted`, `anchors-reached`,
-  `citations-grounded`, `no-false-absence`) plus one per answer kind, with
-  recall and precision reported per attempt. Text and JSON reports. An
-  attempt that says "none on record" for a question whose answer is on
-  record fails.
+- `grade`: checks named for what they claim (`CheckName`):
+  `question-attempted`, `anchors-reached`, `citations-grounded` and
+  `absence-warranted` on every attempt, `citations-made` where the key
+  expects citations or names `attribution` (which must cite something),
+  and `absence-asserted` on a closed-world negative, with recall and
+  precision reported per attempt. Text and JSON reports; a failed check
+  says how it failed (`Failure`: `silence` or `wrong`), and a question's
+  outcome is its worst failure. An attempt that
+  says "none on record" for a question whose answer is on record fails.
 - The naive baseline retriever (`Baseline`): label linking, one-hop SPARQL
   lookup, cites everything. It never asserts absence, since which records
   a negative is about is in the key, not the question; it passes every

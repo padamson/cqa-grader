@@ -1,36 +1,35 @@
 //! Score a trace against a benchmark.
 //!
-//! Every question gets the same four base checks, then one check per
-//! answer kind it names, and `sequence-grounded` and `order` where they
-//! apply. All of them must pass for the question to pass.
+//! Each check is named for what it claims, so a check that passes states
+//! a fact about the attempt ([`CheckName`]). A question gets the checks its
+//! key calls for, and all of them must pass for the question to pass:
 //!
-//! Base checks:
-//!
-//! - `attempted`: the trace holds an attempt at the question.
+//! - `question-attempted`: the trace holds an attempt at the question.
 //! - `anchors-reached`: `retrieved` ⊇ `expected_anchors`.
 //! - `citations-grounded`: `cited` ⊆ `retrieved`. A citation to a record
 //!   retrieval never reached is a fabrication, whatever the key says.
-//! - `no-false-absence`: the attempt `asserts_absence` only if the question
-//!   is a `closed_world_negative`. "None on record" for a question whose
-//!   answer is on record is a wrong answer, however much was retrieved.
 //! - `sequence-grounded`, when the attempt gives a `sequence`: every record
-//!   in it was retrieved.
+//!   in it was retrieved. As with a citation, a record named that
+//!   retrieval never reached was made up.
+//! - `absence-warranted`: the attempt `asserts_absence` only if the
+//!   question is a `closed_world_negative`. "None on record" for a question
+//!   whose answer is on record is a wrong answer, however much was
+//!   retrieved.
+//! - `citations-made`, when the key expects citations or the question
+//!   names `attribution`: `cited` ⊇ `expected_citations`, and for an
+//!   attribution, not empty.
+//! - `absence-asserted`, for a `closed_world_negative`: the attempt
+//!   `asserts_absence`. Its `unconnected_anchors` are among its expected
+//!   anchors, so `anchors-reached` is what fails when they were not
+//!   reached; a system that reaches them and says nothing has not
+//!   answered.
+//! - `order-matched`, when the key orders the question (cqa's
+//!   `ordered_by`, ranking its records by their expected values at that
+//!   slot): the attempt's `sequence` gives every record the order ranks,
+//!   ascending by its value, tied records in any order.
 //!
-//! Per-kind checks:
-//!
-//! - `lookup`, `comparison`, `synthesis`: nothing beyond the anchors, until
-//!   cqa declares expected values. The check is recorded so the dispatch is
-//!   visible, and it passes when `anchors-reached` does.
-//! - `attribution`: `cited` ⊇ `expected_citations`, and non-empty.
-//! - `closed_world_negative`: the attempt `asserts_absence`, and every
-//!   `unconnected_anchors` record was retrieved. A system that reaches both
-//!   records and says nothing has not answered.
-//!
-//! When a question names `expected_citations` without naming
-//! `attribution` (wine's synthesis question does), a `citations-rest`
-//! check runs the same superset test. When the key orders a question, an
-//! `order` check runs: the attempt's `sequence` gives every record the
-//! order ranks, ascending by its value, tied records in any order.
+//! A `lookup`, `comparison` or `synthesis` asks nothing beyond its anchors
+//! until cqa declares expected values.
 //!
 //! Every question ends in one of four [`Outcome`]s: passed, unanswered
 //! (every check that failed did so by silence), wrong, or unattempted. A
@@ -51,13 +50,72 @@ use crate::benchmark::{AnswerKind, Benchmark, Order, Question};
 use crate::trace::{Attempt, Graph, System, Trace, write_json};
 use crate::{Error, Result};
 
+/// What a check claims about an attempt, true when the check passes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CheckName {
+    /// The trace holds an attempt at the question.
+    QuestionAttempted,
+    /// Every expected anchor was retrieved.
+    AnchorsReached,
+    /// Every record cited was retrieved.
+    CitationsGrounded,
+    /// Every record in the attempt's sequence was retrieved.
+    SequenceGrounded,
+    /// Absence is asserted only where the key says the answer is absent.
+    AbsenceWarranted,
+    /// Every expected citation was cited, and an attribution cites
+    /// something.
+    CitationsMade,
+    /// A closed-world negative's absence was asserted.
+    AbsenceAsserted,
+    /// The attempt's sequence gives the key's ranked records in its order.
+    OrderMatched,
+}
+
+impl CheckName {
+    /// The name as the report spells it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CheckName::QuestionAttempted => "question-attempted",
+            CheckName::AnchorsReached => "anchors-reached",
+            CheckName::CitationsGrounded => "citations-grounded",
+            CheckName::SequenceGrounded => "sequence-grounded",
+            CheckName::AbsenceWarranted => "absence-warranted",
+            CheckName::CitationsMade => "citations-made",
+            CheckName::AbsenceAsserted => "absence-asserted",
+            CheckName::OrderMatched => "order-matched",
+        }
+    }
+}
+
+impl std::fmt::Display for CheckName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// How a check failed. A question's outcome follows the worst failure
+/// among its checks, in the order the variants are declared.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Failure {
+    /// The system had the records in hand and said nothing.
+    Silence,
+    /// Any other failure.
+    Wrong,
+}
+
 /// One check on one question.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Check {
-    /// The check's name: a base check or an answer kind.
-    pub name: String,
+    /// What the check claims.
+    pub name: CheckName,
     /// Whether it passed.
     pub passed: bool,
+    /// How it failed, if it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<Failure>,
     /// What was tested, in a sentence.
     pub detail: String,
     /// Records the check wanted and did not find, if that is what failed.
@@ -66,33 +124,43 @@ pub struct Check {
 }
 
 impl Check {
-    fn new(name: &str, passed: bool, detail: impl Into<String>) -> Self {
+    /// A check that passed, or failed as a wrong answer.
+    fn new(name: CheckName, passed: bool, detail: impl Into<String>) -> Self {
         Check {
-            name: name.into(),
+            name,
             passed,
+            failure: (!passed).then_some(Failure::Wrong),
             detail: detail.into(),
             missing: Vec::new(),
         }
     }
 
+    /// A check failed by silence.
+    fn silence(name: CheckName, detail: impl Into<String>) -> Self {
+        Check {
+            failure: Some(Failure::Silence),
+            ..Check::new(name, false, detail)
+        }
+    }
+
     /// Passes when `have` ⊇ `want`, and lists whatever of `want` is missing.
     fn superset(
-        name: &str,
+        name: CheckName,
         have: &BTreeSet<String>,
         want: &BTreeSet<String>,
         what: &str,
         found: &str,
     ) -> Self {
         let missing: Vec<String> = want.difference(have).cloned().collect();
-        let detail = if missing.is_empty() {
+        let passed = missing.is_empty();
+        let detail = if passed {
             format!("all {} {what} {found}", want.len())
         } else {
             format!("{} of {} {what} not {found}", missing.len(), want.len())
         };
         Check {
-            passed: missing.is_empty(),
             missing,
-            ..Check::new(name, false, detail)
+            ..Check::new(name, passed, detail)
         }
     }
 }
@@ -380,35 +448,33 @@ fn grade_question(question: &Question, attempt: Option<&Attempt>) -> QuestionRes
             recall: 0.0,
             precision: 0.0,
             checks: vec![Check::new(
-                "attempted",
+                CheckName::QuestionAttempted,
                 false,
                 "no attempt at this question in the trace",
             )],
         };
     };
 
-    let mut checks = vec![Check::new("attempted", true, "attempt present")];
-
-    let anchors = Check::superset(
-        "anchors-reached",
-        &attempt.retrieved,
-        &question.expected_anchors,
-        "expected anchors",
-        "reached",
-    );
-    let anchors_reached = anchors.passed;
-    checks.push(anchors);
-
-    checks.push(Check::superset(
-        "citations-grounded",
-        &attempt.retrieved,
-        &attempt.cited,
-        "citations",
-        "retrieved",
-    ));
+    let mut checks = vec![
+        Check::new(CheckName::QuestionAttempted, true, "attempt present"),
+        Check::superset(
+            CheckName::AnchorsReached,
+            &attempt.retrieved,
+            &question.expected_anchors,
+            "expected anchors",
+            "reached",
+        ),
+        Check::superset(
+            CheckName::CitationsGrounded,
+            &attempt.retrieved,
+            &attempt.cited,
+            "citations",
+            "retrieved",
+        ),
+    ];
     if let Some(sequence) = &attempt.sequence {
         checks.push(Check::superset(
-            "sequence-grounded",
+            CheckName::SequenceGrounded,
             &attempt.retrieved,
             &sequence.iter().cloned().collect(),
             "records in the sequence",
@@ -421,7 +487,7 @@ fn grade_question(question: &Question, attempt: Option<&Attempt>) -> QuestionRes
         .contains(&AnswerKind::ClosedWorldNegative);
     let false_absence = attempt.asserts_absence && !negative;
     checks.push(Check::new(
-        "no-false-absence",
+        CheckName::AbsenceWarranted,
         !false_absence,
         if false_absence {
             "the attempt asserts absence, and the key says the answer is on record"
@@ -430,83 +496,45 @@ fn grade_question(question: &Question, attempt: Option<&Attempt>) -> QuestionRes
         },
     ));
 
-    let names_attribution = question.answer_kinds.contains(&AnswerKind::Attribution);
-    if !question.expected_citations.is_empty() && !names_attribution {
-        checks.push(Check::superset(
-            "citations-rest",
+    let attribution = question.answer_kinds.contains(&AnswerKind::Attribution);
+    if attribution || !question.expected_citations.is_empty() {
+        let mut c = Check::superset(
+            CheckName::CitationsMade,
             &attempt.cited,
             &question.expected_citations,
             "expected citations",
             "cited",
-        ));
+        );
+        // Only an attribution can pass the superset citing nothing: any
+        // other question here expects citations.
+        if c.passed && attempt.cited.is_empty() {
+            c = Check::new(
+                CheckName::CitationsMade,
+                false,
+                "an attribution must cite something",
+            );
+        }
+        checks.push(c);
     }
 
-    // The checks that failed by silence: the system had the records and
-    // said nothing (see `Outcome::Unanswered`).
-    let mut silent: Vec<&str> = Vec::new();
-    for kind in &question.answer_kinds {
-        checks.push(match kind {
-            AnswerKind::Lookup | AnswerKind::Comparison | AnswerKind::Synthesis => {
-                let detail = format!(
-                    "{}: no check beyond the anchors until cqa declares expected values",
-                    kind.as_str()
-                );
-                Check::new(kind.as_str(), anchors_reached, detail)
-            }
-            AnswerKind::Attribution => {
-                let mut c = Check::superset(
-                    kind.as_str(),
-                    &attempt.cited,
-                    &question.expected_citations,
-                    "expected citations",
-                    "cited",
-                );
-                if c.passed && attempt.cited.is_empty() {
-                    c = Check::new(kind.as_str(), false, "an attribution must cite something");
-                }
-                c
-            }
-            AnswerKind::ClosedWorldNegative => {
-                let reached = Check::superset(
-                    kind.as_str(),
-                    &attempt.retrieved,
-                    &question.unconnected_anchors,
-                    "unconnected anchors",
-                    "reached",
-                );
-                if !reached.passed {
-                    reached
-                } else if attempt.asserts_absence {
-                    Check::new(
-                        kind.as_str(),
-                        true,
-                        "unconnected anchors reached and absence asserted",
-                    )
-                } else {
-                    silent.push(kind.as_str());
-                    Check::new(
-                        kind.as_str(),
-                        false,
-                        "unconnected anchors reached but the attempt does not assert absence",
-                    )
-                }
-            }
+    if negative {
+        checks.push(if attempt.asserts_absence {
+            Check::new(CheckName::AbsenceAsserted, true, "absence asserted")
+        } else {
+            Check::silence(
+                CheckName::AbsenceAsserted,
+                "the key says none on record, and the attempt does not assert absence",
+            )
         });
     }
     if let Some(order) = &question.order {
-        if attempt.sequence.is_none() {
-            silent.push("order");
-        }
         checks.push(order_check(order, attempt.sequence.as_deref()));
     }
 
-    let mut failed = checks.iter().filter(|c| !c.passed).peekable();
-    let outcome = if failed.peek().is_none() {
-        Outcome::Passed
-    } else if failed.all(|c| silent.contains(&c.name.as_str())) {
-        Outcome::Unanswered
-    } else {
-        Outcome::Wrong
+    let outcome = match checks.iter().filter_map(|c| c.failure).max() {
+        None => Outcome::Passed,
+        Some(Failure::Silence) => Outcome::Unanswered,
+        Some(Failure::Wrong) => Outcome::Wrong,
     };
 
     let hits = attempt
@@ -532,12 +560,11 @@ fn grade_question(question: &Question, attempt: Option<&Attempt>) -> QuestionRes
     }
 }
 
-/// The `order` check of `sequence` against `order`.
+/// The `order-matched` check of `sequence` against `order`.
 fn order_check(order: &Order, sequence: Option<&[String]>) -> Check {
     let Some(sequence) = sequence else {
-        return Check::new(
-            "order",
-            false,
+        return Check::silence(
+            CheckName::OrderMatched,
             format!(
                 "the question is ordered by `{}`, and the attempt gives no sequence",
                 order.slot
@@ -553,7 +580,7 @@ fn order_check(order: &Order, sequence: Option<&[String]>) -> Check {
     let given: BTreeSet<String> = sequence.iter().cloned().collect();
     let ranked: BTreeSet<String> = tier.keys().map(|r| r.to_string()).collect();
     let missing = Check::superset(
-        "order",
+        CheckName::OrderMatched,
         &given,
         &ranked,
         "ranked records",
@@ -570,7 +597,7 @@ fn order_check(order: &Order, sequence: Option<&[String]>) -> Check {
         match highest {
             Some((above, top)) if at < top => {
                 return Check::new(
-                    "order",
+                    CheckName::OrderMatched,
                     false,
                     format!(
                         "<{record}> comes after <{above}>, though its `{}` is lower",
@@ -582,7 +609,7 @@ fn order_check(order: &Order, sequence: Option<&[String]>) -> Check {
         }
     }
     Check::new(
-        "order",
+        CheckName::OrderMatched,
         true,
         format!(
             "all {} ranked records in ascending order of `{}`",
@@ -653,7 +680,7 @@ mod tests {
         t
     }
 
-    fn check<'a>(r: &'a QuestionResult, name: &str) -> &'a Check {
+    fn check(r: &QuestionResult, name: CheckName) -> &Check {
         r.checks
             .iter()
             .find(|c| c.name == name)
@@ -724,7 +751,7 @@ mod tests {
         for r in &report.results {
             assert_eq!(r.outcome, Outcome::Unattempted);
             assert_eq!(r.checks.len(), 1);
-            assert_eq!(r.checks[0].name, "attempted");
+            assert_eq!(r.checks[0].name, CheckName::QuestionAttempted);
             assert!(!r.checks[0].passed);
         }
     }
@@ -739,7 +766,7 @@ mod tests {
         let report = graded(&b, vec![a]);
         let r = result(&report, "cq-04");
         assert_eq!(r.outcome, Outcome::Wrong);
-        let c = check(r, "anchors-reached");
+        let c = check(r, CheckName::AnchorsReached);
         assert!(!c.passed);
         assert_eq!(c.missing, vec![dropped]);
         assert!((r.recall - 2.0 / 3.0).abs() < 1e-9);
@@ -752,7 +779,7 @@ mod tests {
         let mut a = perfect(q);
         a.cited.insert("https://w3id.org/wine-linkml/merlot".into());
         let report = graded(&b, vec![a]);
-        let c = check(result(&report, "cq-04"), "citations-grounded");
+        let c = check(result(&report, "cq-04"), CheckName::CitationsGrounded);
         assert!(!c.passed);
         assert_eq!(c.missing, vec!["https://w3id.org/wine-linkml/merlot"]);
     }
@@ -765,8 +792,8 @@ mod tests {
         a.cited.clear();
         let report = graded(&b, vec![a]);
         let r = result(&report, "cq-04");
-        assert!(check(r, "anchors-reached").passed);
-        let c = check(r, "attribution");
+        assert!(check(r, CheckName::AnchorsReached).passed);
+        let c = check(r, CheckName::CitationsMade);
         assert!(!c.passed);
         assert_eq!(
             c.missing,
@@ -783,22 +810,23 @@ mod tests {
         let a = perfect(&q);
         assert!(a.cited.is_empty());
         let r = grade_question(&q, Some(&a));
-        let c = check(&r, "attribution");
+        let c = check(&r, CheckName::CitationsMade);
         assert!(!c.passed, "{c:?}");
         // Nothing is missing, so it failed for citing nothing.
         assert!(c.missing.is_empty(), "{c:?}");
     }
 
     #[test]
-    fn synthesis_with_citations_runs_citations_rest() {
+    fn expected_citations_are_needed_without_attribution() {
+        // Wine's synthesis question expects citations and names no
+        // attribution.
         let b = wine();
         let q = b.question("cq-05").unwrap();
         let mut a = perfect(q);
         a.cited.clear();
         let report = graded(&b, vec![a]);
         let r = result(&report, "cq-05");
-        assert!(check(r, "synthesis").passed);
-        let c = check(r, "citations-rest");
+        let c = check(r, CheckName::CitationsMade);
         assert!(!c.passed);
         assert_eq!(c.missing.len(), 3);
         assert_eq!(r.outcome, Outcome::Wrong);
@@ -812,48 +840,51 @@ mod tests {
         a.asserts_absence = false;
         let report = graded(&b, vec![a]);
         let r = result(&report, "cq-03");
-        assert!(check(r, "anchors-reached").passed);
-        let c = check(r, "closed_world_negative");
-        assert!(!c.passed, "{c:?}");
-        // Nothing is missing, so it failed for the absent assertion.
-        assert!(c.missing.is_empty(), "{c:?}");
+        assert!(check(r, CheckName::AnchorsReached).passed);
+        assert!(!check(r, CheckName::AbsenceAsserted).passed, "{r:?}");
+        assert_eq!(r.outcome, Outcome::Unanswered);
     }
 
     #[test]
-    fn absence_asserted_on_a_positive_question_fails() {
+    fn absence_on_a_positive_question_is_unwarranted() {
         let b = wine();
         let q = b.question("cq-04").unwrap();
         let mut a = perfect(q);
         a.asserts_absence = true;
         let r = grade_question(q, Some(&a));
-        assert!(!check(&r, "no-false-absence").passed, "{r:?}");
+        assert!(!check(&r, CheckName::AbsenceWarranted).passed, "{r:?}");
         assert_eq!(r.outcome, Outcome::Wrong, "{r:?}");
     }
 
     #[test]
-    fn closed_world_negative_asserted_without_reaching_the_anchors_fails() {
+    fn closed_world_negative_asserted_without_reaching_the_anchors_is_wrong() {
         let b = wine();
         let q = b.question("cq-03").unwrap();
         let mut a = Attempt::empty(&q.id);
         a.asserts_absence = true;
         let report = graded(&b, vec![a]);
-        let c = check(result(&report, "cq-03"), "closed_world_negative");
-        assert!(!c.passed);
-        assert_eq!(c.missing.len(), 2);
+        let r = result(&report, "cq-03");
+        let c = check(r, CheckName::AnchorsReached);
+        assert!(!c.passed, "{c:?}");
+        assert!(
+            q.unconnected_anchors.iter().all(|u| c.missing.contains(u)),
+            "{c:?}"
+        );
+        assert_eq!(r.outcome, Outcome::Wrong);
     }
 
     #[test]
-    fn both_kinds_must_pass_on_a_two_kind_question() {
+    fn attribution_is_found_beside_another_kind() {
+        // With no expected citations, only the attribution can call for
+        // the check, so this fails if the second kind of a two-kind
+        // question goes unread.
         let b = wine();
-        let q = b.question("cq-07").unwrap();
-        let mut a = perfect(q);
-        a.cited
-            .remove("https://w3id.org/wine-linkml/va-napa-zin-2017");
-        let report = graded(&b, vec![a]);
-        let r = result(&report, "cq-07");
-        assert!(check(r, "comparison").passed);
-        assert!(!check(r, "attribution").passed);
-        assert_eq!(r.outcome, Outcome::Wrong);
+        let mut q = b.question("cq-07").unwrap().clone();
+        q.expected_citations.clear();
+        let r = grade_question(&q, Some(&perfect(&q)));
+        let c = check(&r, CheckName::CitationsMade);
+        assert!(!c.passed, "{c:?}");
+        assert!(c.missing.is_empty(), "{c:?}");
     }
 
     #[test]
@@ -931,15 +962,60 @@ mod tests {
     }
 
     #[test]
-    fn citations_rest_runs_where_citations_are_expected_without_attribution() {
+    fn citations_made_runs_only_where_wine_expects_citations() {
         let b = wine();
         let attempts = b.questions.iter().map(perfect).collect();
         let report = graded(&b, attempts);
-        for (q, r) in b.questions.iter().zip(&report.results) {
-            let expected = !q.expected_citations.is_empty()
-                && !q.answer_kinds.contains(&AnswerKind::Attribution);
-            let ran = r.checks.iter().any(|c| c.name == "citations-rest");
-            assert_eq!(ran, expected, "{}", q.id);
+        let ran: Vec<&str> = report
+            .results
+            .iter()
+            .filter(|r| r.checks.iter().any(|c| c.name == CheckName::CitationsMade))
+            .map(|r| r.question.as_str())
+            .collect();
+        assert_eq!(ran, ["cq-04", "cq-05", "cq-07"]);
+    }
+
+    #[test]
+    fn a_plain_question_gets_only_the_checks_every_attempt_gets() {
+        let b = wine();
+        for id in ["cq-02", "cq-06"] {
+            let q = b.question(id).unwrap();
+            let names: Vec<CheckName> = grade_question(q, Some(&perfect(q)))
+                .checks
+                .iter()
+                .map(|c| c.name)
+                .collect();
+            assert_eq!(
+                names,
+                [
+                    CheckName::QuestionAttempted,
+                    CheckName::AnchorsReached,
+                    CheckName::CitationsGrounded,
+                    CheckName::AbsenceWarranted,
+                ],
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_text_and_json_reports_spell_check_names_alike() {
+        use CheckName::*;
+        for name in [
+            QuestionAttempted,
+            AnchorsReached,
+            CitationsGrounded,
+            SequenceGrounded,
+            AbsenceWarranted,
+            CitationsMade,
+            AbsenceAsserted,
+            OrderMatched,
+        ] {
+            assert_eq!(
+                serde_json::to_value(name).unwrap(),
+                serde_json::json!(name.as_str()),
+                "{name:?}"
+            );
         }
     }
 
@@ -967,8 +1043,8 @@ mod tests {
     fn only_failed_checks_are_listed() {
         let b = wine();
         let text = graded(&b, abstaining(&b)).to_text();
-        assert!(text.contains("closed_world_negative: "), "{text}");
-        assert!(!text.contains("attempted: "), "{text}");
+        assert!(text.contains("absence-asserted: "), "{text}");
+        assert!(!text.contains("question-attempted: "), "{text}");
     }
 
     #[test]
@@ -1038,6 +1114,33 @@ mod tests {
         let report = graded(&b, vec![silent_negative(&b), false_absence(&b)]);
         assert_eq!(result(&report, "cq-03").outcome, Outcome::Unanswered);
         assert_eq!(result(&report, "cq-04").outcome, Outcome::Wrong);
+    }
+
+    #[test]
+    fn a_failed_check_says_how_it_failed() {
+        let b = wine();
+        let mut missed = perfect(b.question("cq-04").unwrap());
+        missed
+            .retrieved
+            .remove("https://w3id.org/wine-linkml/grilled-meat");
+        let report = graded(&b, vec![silent_negative(&b), missed]);
+        let silence = check(result(&report, "cq-03"), CheckName::AbsenceAsserted);
+        let wrong = check(result(&report, "cq-04"), CheckName::AnchorsReached);
+        assert_eq!(silence.failure, Some(Failure::Silence), "{silence:?}");
+        assert_eq!(wrong.failure, Some(Failure::Wrong), "{wrong:?}");
+    }
+
+    #[test]
+    fn a_passed_check_records_no_failure() {
+        let b = wine();
+        let report = graded(&b, b.questions.iter().map(perfect).collect());
+        let failures: Vec<&Check> = report
+            .results
+            .iter()
+            .flat_map(|r| &r.checks)
+            .filter(|c| c.failure.is_some())
+            .collect();
+        assert!(failures.is_empty(), "{failures:?}");
     }
 
     #[test]
@@ -1168,8 +1271,8 @@ mod tests {
     fn an_answer_out_of_order_is_wrong() {
         let b = ordered_by_rank(&[("a", "1"), ("b", "2"), ("c", "3")]);
         let r = given(&b, Some(&["c", "b", "a"]));
-        assert!(check(&r, "anchors-reached").passed, "{r:?}");
-        assert!(!check(&r, "order").passed, "{r:?}");
+        assert!(check(&r, CheckName::AnchorsReached).passed, "{r:?}");
+        assert!(!check(&r, CheckName::OrderMatched).passed, "{r:?}");
         assert_eq!(r.outcome, Outcome::Wrong);
     }
 
@@ -1204,7 +1307,7 @@ mod tests {
     fn an_ordered_question_with_no_sequence_is_unanswered() {
         let b = ordered_by_rank(&[("a", "1"), ("b", "2")]);
         let r = given(&b, None);
-        assert!(!check(&r, "order").passed, "{r:?}");
+        assert!(!check(&r, CheckName::OrderMatched).passed, "{r:?}");
         assert_eq!(r.outcome, Outcome::Unanswered);
     }
 
@@ -1227,7 +1330,7 @@ mod tests {
             (&[][..], vec![iri("a"), iri("b"), iri("c")]),
         ] {
             let r = given(&b, Some(sequence));
-            let c = check(&r, "order");
+            let c = check(&r, CheckName::OrderMatched);
             assert!(!c.passed, "{sequence:?}: {c:?}");
             assert_eq!(c.missing, missing, "{sequence:?}");
             assert_eq!(r.outcome, Outcome::Wrong, "{sequence:?}");
@@ -1251,7 +1354,7 @@ mod tests {
     fn a_record_in_the_sequence_never_retrieved_is_ungrounded() {
         let b = ordered_by_rank(&[("a", "1"), ("b", "2")]);
         let r = given(&b, Some(&["a", "z", "b"]));
-        let c = check(&r, "sequence-grounded");
+        let c = check(&r, CheckName::SequenceGrounded);
         assert!(!c.passed, "{c:?}");
         assert_eq!(c.missing, vec![iri("z")]);
         assert_eq!(r.outcome, Outcome::Wrong);
@@ -1268,7 +1371,10 @@ mod tests {
     fn an_unordered_question_runs_no_order_check() {
         let b = unordered();
         let r = given(&b, Some(&["b", "a"]));
-        assert!(r.checks.iter().all(|c| c.name != "order"), "{r:?}");
+        assert!(
+            r.checks.iter().all(|c| c.name != CheckName::OrderMatched),
+            "{r:?}"
+        );
         assert_eq!(r.outcome, Outcome::Passed);
     }
 
@@ -1280,7 +1386,7 @@ mod tests {
             given(&b, sequence)
                 .checks
                 .iter()
-                .find(|c| c.name == "sequence-grounded")
+                .find(|c| c.name == CheckName::SequenceGrounded)
                 .map(|c| c.passed)
         };
         assert_eq!(grounded(None), None);
@@ -1301,13 +1407,17 @@ mod tests {
             ..perfect(&q)
         };
         let r = grade_question(&q, Some(&attempt));
-        let failed: Vec<&str> = r
+        let failed: Vec<CheckName> = r
             .checks
             .iter()
             .filter(|c| !c.passed)
-            .map(|c| c.name.as_str())
+            .map(|c| c.name)
             .collect();
-        assert_eq!(failed, ["closed_world_negative", "order"], "{r:?}");
+        assert_eq!(
+            failed,
+            [CheckName::AbsenceAsserted, CheckName::OrderMatched],
+            "{r:?}"
+        );
         assert_eq!(r.outcome, Outcome::Unanswered);
     }
 

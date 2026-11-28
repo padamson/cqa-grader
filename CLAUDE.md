@@ -12,7 +12,8 @@ benchmark's CI has something to grade.
   or from its LinkML YAML (`panschema-model`); a test keeps the two equal.
 - `src/trace.rs` is the trace format, the contract with graded systems.
   `schemas/trace.schema.json` is generated from it and a test keeps them equal.
-- `src/grade.rs` scores a trace: four base checks plus one per answer kind.
+- `src/grade.rs` scores a trace: checks named for what they claim
+  (`CheckName`), each run where the key calls for it.
 - `src/baseline.rs` is the naive retriever: label linking, one-hop SPARQL
   lookup, cites everything, never asserts absence (which records a
   negative is about is in the key, not the question). It must never read

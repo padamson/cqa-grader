@@ -14,7 +14,7 @@
       "acceptance": [
         {
           "criterion": "An attempt that says \"none on record\" for a question whose answer is on record fails",
-          "test": "src/grade.rs::absence_asserted_on_a_positive_question_fails"
+          "test": "src/grade.rs::absence_on_a_positive_question_is_unwarranted"
         },
         {
           "criterion": "The baseline never says \"none on record\"",
