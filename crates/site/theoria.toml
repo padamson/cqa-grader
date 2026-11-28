@@ -1,0 +1,8 @@
+# The gallery: `cargo theoria serve` (from this directory) shows pyle's
+# components under the site's theme at http://localhost:8081, rebuilt on
+# every source edit.
+[gallery]
+crate = "cqa-grader-site"
+path = "."
+aggregator = "cqa_grader_site::all_stories"
+features = ["stories"]

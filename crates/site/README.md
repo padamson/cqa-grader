@@ -38,6 +38,21 @@ serve`s it with hot reload at `http://127.0.0.1:8080`. It needs asbuilt
 at the release `asbuilt.toml` pins, Node and Graphviz. Plain `trunk serve
 --open` from this directory works too, without the architecture pages.
 
+## The gallery
+
+```bash
+cd crates/site
+cargo theoria serve
+```
+
+A [theoria](https://github.com/padamson/theoria) gallery of pyle's
+components under the site's theme and prefix, at `http://localhost:8081`,
+rebuilt on every source edit: the way to look at a change to
+`theme::THEME`, or at a pyle bump, before it reaches the page.
+`cargo theoria` builds the CLI from `tools/gallery`, at the theoria commit
+`Cargo.lock` holds, so it always matches the stories; `cargo theoria
+build` writes the gallery without serving it, as CI does.
+
 ## Build
 
 ```bash
@@ -48,8 +63,8 @@ SITE_VERSION=dev trunk build --release        # dist/, public_url = "/"
 ## Format, lint and test
 
 ```bash
-cargo fmt --manifest-path crates/site/Cargo.toml -- --check
-cargo clippy --manifest-path crates/site/Cargo.toml --target wasm32-unknown-unknown --all-targets -- -D warnings
+cargo fmt --manifest-path crates/site/Cargo.toml --all -- --check
+cargo clippy --manifest-path crates/site/Cargo.toml --target wasm32-unknown-unknown --all-targets --all-features -- -D warnings
 cargo nextest run --manifest-path crates/site/Cargo.toml
 ```
 
@@ -64,6 +79,8 @@ switcher that reads it, are pyle's.
 ```
 index.html              Trunk entry: HTML shell, meta/OG tags, copied files
 Trunk.toml              build config; pins Tailwind v4; public_url = "/"
+theoria.toml            the gallery: the crate and its all_stories
+tools/gallery/          the theoria CLI, for `cargo theoria` (.cargo/config.toml)
 input.css               Tailwind v4 entry, the board palette as @theme colors
 build.rs                highlights snippets/ with syntect at build time; SITE_VERSION
 snippets/               code samples, one file per language
@@ -71,6 +88,8 @@ public/roadmap.json     the roadmap; main's copy is the one every version fetche
 public/receipts/        written by the dogfood test (ignored, .gitkeep tracked)
 public/architecture/    written by `asbuilt docs` (ignored, .gitkeep tracked)
 architecture.css        the architecture pages' palette, linked from the tree
+src/main.rs             mounts the page; everything else is the library (src/lib.rs)
+src/lib.rs              App, and all_stories for the gallery (the `stories` feature)
 src/version.rs          SITE_VERSION, is_dev(), SITE_PREFIX, the dev notice, and fetch_json
 src/theme.rs            the board palette as pyle's Theme, for the version switcher
 src/roadmap.rs          the roadmap's types and the tests that hold the file to them

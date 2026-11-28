@@ -33,6 +33,17 @@ updates:
     # cascade costs O(N^2) runs. No merge machinery avoids a lockfile
     # conflict; fewer PRs is the fix.
     groups:
+      # The site's git dependencies, first: a dependency joins the first
+      # group it matches, and a git bump carries no semver update-type, so
+      # the update-type-filtered groups below can never claim it and it
+      # would open a PR of its own.
+      git-dependencies:
+        patterns:
+          - "pyle"
+          - "pyle-core"
+          - "theoria"
+          - "theoria-cli"
+          - "theoria-macros"
       minor-and-patch:
         patterns:
           - "*"

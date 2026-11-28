@@ -13,7 +13,7 @@ const SITE_VERSION: &str = env!("SITE_VERSION");
 
 /// The path the site is served under. `"/"` would be a custom domain at
 /// the apex; project Pages is `/cqa-grader`.
-const SITE_PREFIX: &str = "/cqa-grader";
+pub const SITE_PREFIX: &str = "/cqa-grader";
 
 /// What the version bar says on main's build.
 pub const DEV_NOTICE: &str = "Unreleased build of main: the CLI and trace format may still change.";

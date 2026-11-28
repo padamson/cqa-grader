@@ -24,7 +24,9 @@ benchmark's CI has something to grade.
   outside the workspace (its own `[workspace]`; run cargo with
   `--manifest-path crates/site/Cargo.toml`, clippy with
   `--target wasm32-unknown-unknown`). `crates/site/preview.sh` serves it
-  with hot reload. `public/roadmap.json` is the roadmap. Each Now and Next item
+  with hot reload, and `cargo theoria serve` (from `crates/site`) serves
+  the gallery of pyle's components under the site's theme.
+  `public/roadmap.json` is the roadmap. Each Now and Next item
   lists acceptance criteria, each naming its proving test as
   `<path>::<function>`; a test fails if a done item names a test that
   does not exist. Move an item in the commit that does its work.
@@ -146,6 +148,11 @@ what a pass looks like; CI is the backstop, not the plan.
 - The site, after a change under `crates/site/`: `crates/site/preview.sh`,
   then open the page it serves. A pass is the page building with no Trunk
   or Tailwind error and reading as intended.
+- The gallery, after a change to `crates/site/src/theme.rs` or
+  `src/version.rs`, or a pyle or theoria bump: `cargo theoria serve` from
+  `crates/site`, then open `http://localhost:8081`. A pass is each of
+  pyle's stories drawn in the board palette, as the page draws the
+  version bar.
 
 **Not from a session at all**, changed on github.com or crates.io: the
 required checks in `main`'s branch protection (after adding, renaming or

@@ -13,7 +13,11 @@ authors = ["Paul Adamson"]
 repository = "https://github.com/padamson/cqa-grader"
 publish = false
 
+# `tools/gallery` builds the theoria CLI for `cargo theoria` (the alias is
+# in .cargo/config.toml). Cargo run here without `-p` or `--workspace`
+# still builds the site alone.
 [workspace]
+members = ["tools/gallery"]
 
 [dependencies]
 leptos = { version = "0.8", features = ["csr"] }
@@ -21,6 +25,12 @@ leptos = { version = "0.8", features = ["csr"] }
 # pyle is not on crates.io. `version` keeps cargo deny from reading the
 # git dependency as a wildcard. pyle's MSRV sets this crate's.
 pyle = { version = "0.1", git = "https://github.com/padamson/pyle", rev = "9273fa262338e0d6cbbb976f7ce8b7d16ced1a67", features = ["csr"] }
+# Only for the gallery (the `stories` feature), never in the site's build.
+# The same `git` and `branch` as pyle's own, so the two lock to one commit:
+# a `rev` here would be a second source and a second theoria. Cargo.lock
+# holds the commit, Dependabot's git group moves it with pyle's, and CI's
+# gallery build fails a theoria that pyle's stories no longer build on.
+theoria = { version = "0.1", git = "https://github.com/padamson/theoria", branch = "main", optional = true }
 # Fetch versions.json and main's roadmap at runtime, so a deployed snapshot
 # can list versions released after it was built. `http` only.
 gloo-net = { version = "0.8", default-features = false, features = ["http", "json"] }
@@ -42,3 +52,12 @@ pyle-core = { version = "0.1", git = "https://github.com/padamson/pyle", rev = "
 # test exists and is not ignored. Already in the lock through leptos's macros.
 [dev-dependencies]
 syn = { version = "3", features = ["full"] }
+
+[features]
+# theoria's gallery build turns `csr` on (it adds it to the features
+# theoria.toml names), so the feature has to exist. It needs nothing of its
+# own: Leptos's `csr` is always on here, and so is pyle's, which turns on
+# theoria's for `Stories::mount`.
+csr = []
+# Compiles `all_stories`: pyle's stories, under the site's theme.
+stories = ["dep:theoria", "pyle/stories"]

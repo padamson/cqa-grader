@@ -73,6 +73,8 @@ skip-tree = []
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# The landing site (crates/site) takes pyle from git, pinned to a commit;
-# it is not on crates.io. The published crate takes nothing from git.
-allow-git = ["https://github.com/padamson/pyle"]
+# The landing site (crates/site) takes pyle from git, pinned to a commit,
+# and theoria for its gallery, locked to the commit pyle's branch reference
+# resolves to; neither is on crates.io. The published crate takes nothing
+# from git.
+allow-git = ["https://github.com/padamson/pyle", "https://github.com/padamson/theoria"]

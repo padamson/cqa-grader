@@ -1,0 +1,4 @@
+[alias]
+# The theoria CLI at the commit Cargo.lock records (tools/gallery). Run it
+# from crates/site, where theoria.toml is.
+theoria = "run --locked -q -p gallery --"

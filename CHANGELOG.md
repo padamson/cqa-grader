@@ -133,7 +133,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - The landing page in `crates/site` (Leptos, Trunk, Tailwind v4, in the
   brand's board palette), with [pyle](https://github.com/padamson/pyle)'s
   version switcher, each roadmap item's criteria in a popover, and
-  `crates/site/preview.sh` to serve it locally.
+  `crates/site/preview.sh` to serve it locally. A theoria gallery shows
+  pyle's components under the site's theme (`cargo theoria serve` in
+  `crates/site`), and CI builds it.
 - An asbuilt architecture model of the repo in `docs/architecture/`,
   checked in the pre-commit hook and CI, and rendered as the landing
   page's Architecture section.

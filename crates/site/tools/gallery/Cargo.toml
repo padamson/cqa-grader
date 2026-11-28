@@ -1,0 +1,15 @@
+# The theoria CLI, built here so that it comes from the theoria commit
+# Cargo.lock records for the stories: `cargo theoria serve` and `cargo
+# theoria build` (the alias is in .cargo/config.toml).
+[package]
+name = "gallery"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# The same `git` and `branch` as `theoria` in the site's Cargo.toml, so the
+# two lock to one commit.
+theoria-cli = { version = "0.1", git = "https://github.com/padamson/theoria", branch = "main" }

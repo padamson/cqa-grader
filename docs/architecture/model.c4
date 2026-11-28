@@ -108,7 +108,10 @@ benchmark.'
     }
   }
   cqa_grader_site = container 'cqa-grader-site' {
-    technology 'binary crate'
+    description 'The landing page for cqa-grader, and the stories its theoria gallery
+shows. `main.rs` mounts [`App`]; `theoria.toml` names `all_stories`
+(the `stories` feature).'
+    technology 'library and binary crate'
     metadata {
       path 'crates/site'
     }
@@ -203,6 +206,13 @@ benchmark.'
         link ../../crates/site/src/components/three_uses.rs
       }
     }
+    cqa_grader_site = bin 'cqa-grader-site' {
+      #bin
+      metadata {
+        path 'crates/site/src/main.rs'
+      }
+      link ../../crates/site/src/main.rs
+    }
     links = component 'links' {
       description 'Where the page links to, in one place.'
       metadata {
@@ -255,6 +265,13 @@ data) needs to know that: every other asset path is relative.'
       link ../../crates/site/src/version.rs
     }
   }
+  gallery = container 'gallery' {
+    technology 'binary crate'
+    metadata {
+      path 'crates/site/tools/gallery'
+    }
+    link ../../crates/site/tools/gallery
+  }
 
   cqa_grader.baseline -[names]-> cqa_grader.benchmark 'Benchmark'
   cqa_grader.baseline -[calls]-> cqa_grader.rdf 'load_turtle, load_turtle_files, select'
@@ -304,13 +321,14 @@ data) needs to know that: every other asset path is relative.'
   cqa_grader_site.components.roadmap -[calls]-> cqa_grader_site.roadmap 'Criterion, Horizon, Item, Roadmap, Status, current_url, roadmap'
   cqa_grader_site.components.roadmap -[calls]-> cqa_grader_site.version 'fetch_json, is_dev'
   cqa_grader_site.components.three_uses -[uses]-> cqa_grader_site.links 'N_AND_M, ONTOLOGY_TEMPLATE'
+  cqa_grader_site.cqa_grader_site -[names]-> cqa_grader_site.app 'App'
   cqa_grader_site.roadmap -[calls]-> cqa_grader_site.version 'prefix'
 }
 
 views {
   view index {
     title 'Overview'
-    include cqa_grader, cqa_grader_site
+    include cqa_grader, cqa_grader_site, gallery
     autoLayout LeftRight
   }
 
