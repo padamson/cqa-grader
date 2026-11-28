@@ -12,7 +12,7 @@
 //!
 //! The trace format is the crate's contract with the systems it grades.
 //! A system emits a trace; nothing about how it produced the trace crosses
-//! into the grader. See [`trace`] for the format and [`grade`] for the
+//! into the grader. See [`trace`] for the format and [`mod@grade`] for the
 //! checks.
 //!
 //! Only the deterministic tier lives here today: anchors reached,
@@ -25,8 +25,8 @@
 //! then bounded one-hop SPARQL lookups) so that a benchmark's own CI has a
 //! student to grade. It exists to show that every anchor can be reached by
 //! lookup, not to answer well. It never says "none on record", so it leaves
-//! every closed-world negative unanswered, which a grade held to
-//! [`Require::NoWrongAnswers`] tolerates.
+//! every closed-world negative unanswered, which a grade can let through
+//! with [`Allow::Unanswered`].
 
 pub mod baseline;
 pub mod benchmark;
@@ -37,7 +37,7 @@ pub mod trace;
 pub use baseline::Baseline;
 pub use benchmark::{AnswerKind, Benchmark, Order, Question, Refusal, Unread};
 pub use grade::{
-    Check, CheckName, Failure, Outcome, QuestionResult, Report, Require, Summary, grade,
+    Allow, Allowed, Check, CheckName, Failure, Outcome, QuestionResult, Report, Summary, grade,
 };
 pub use trace::{Attempt, Graph, System, TRACE_FORMAT, Trace};
 

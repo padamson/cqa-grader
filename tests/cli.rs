@@ -45,14 +45,13 @@ fn baseline_then_grade_leaves_only_closed_world_negatives_unanswered() {
     let dir = tempdir();
     let trace = baseline_trace(&dir, &[&common::fixture_path("wine.ttl")]);
     let report = dir.join("report.json");
-    cli()
-        .args(["grade", "--benchmark", &fixture("wine-benchmark.ttl")])
-        .args(["--trace", trace.to_str().unwrap()])
+    grade_cmd(&trace)
         .args(["--report", report.to_str().unwrap()])
         .assert()
         .code(1);
     let json: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(report).unwrap()).unwrap();
+    assert_eq!(json["allowed"], serde_json::json!([]), "{json}");
     for r in json["results"].as_array().unwrap() {
         let negative = r["answer_kinds"]
             .as_array()
@@ -65,32 +64,62 @@ fn baseline_then_grade_leaves_only_closed_world_negatives_unanswered() {
 
 #[test]
 fn the_baseline_gives_no_wrong_answers() {
-    // It leaves wine's negative unanswered, which this requirement
-    // tolerates and the default one (the test above) does not.
+    // It leaves wine's negative unanswered, which `--allow unanswered`
+    // lets through and the default (the test above) does not.
     let dir = tempdir();
     let trace = baseline_trace(&dir, &[&common::fixture_path("wine.ttl")]);
-    let (code, json) = grade_json(&trace, &["--require", "no-wrong-answers"]);
+    let (code, json) = grade_json(&trace, &["--allow", "unanswered"]);
     assert_eq!(code, Some(0), "{json}");
-    // The requirement had something to tolerate, so the pass is not vacuous.
+    // There was something to let through, so the pass is not vacuous.
     assert_eq!(json["summary"]["unanswered"], 1, "{json}");
     assert_eq!(json["summary"]["wrong"], 0, "{json}");
+    assert_eq!(json["allowed"], serde_json::json!(["unanswered"]), "{json}");
 }
 
 #[test]
 fn grading_the_baseline_in_one_run_matches_baseline_then_grade() {
-    // Under both requirements, so both exit codes are compared: the
-    // baseline meets one and not the other.
+    // With unanswered allowed and without, so both exit codes are
+    // compared: the baseline passes one and not the other.
     let dir = tempdir();
     let trace = baseline_trace(&dir, &[&common::fixture_path("wine.ttl")]);
-    for require in ["answered", "no-wrong-answers"] {
+    for allow in [&[][..], &["--allow", "unanswered"]] {
         let mut one_run = over_wine("grade", &[&common::fixture_path("wine.ttl")]);
-        one_run.args(["--baseline", "--require", require]);
+        one_run.arg("--baseline").args(allow);
         assert_eq!(
             report_json(&mut one_run),
-            grade_json(&trace, &["--require", require]),
-            "{require}"
+            grade_json(&trace, allow),
+            "{allow:?}"
         );
     }
+}
+
+#[test]
+fn the_superseded_require_flag_warns_and_names_its_replacement() {
+    // Retire with the flag, once ontology-authoring-template's CI and book
+    // pass `--allow unanswered`.
+    let dir = tempdir();
+    let trace = baseline_trace(&dir, &[&common::fixture_path("wine.ttl")]);
+    grade_cmd(&trace)
+        .args(["--require", "no-wrong-answers"])
+        .assert()
+        .code(0)
+        .stderr(predicate::str::contains("--allow unanswered"));
+}
+
+#[test]
+fn the_superseded_require_flag_warns_before_unusable_input_is_refused() {
+    let dir = tempdir();
+    cli()
+        .args([
+            "grade",
+            "--benchmark",
+            dir.join("missing.ttl").to_str().unwrap(),
+        ])
+        .args(["--trace", dir.join("missing.json").to_str().unwrap()])
+        .args(["--require", "answered"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("--require answered"));
 }
 
 #[test]
@@ -248,7 +277,7 @@ fn save_trace_writes_the_trace_baseline_would() {
     let expected = baseline_trace(&dir, &[&common::fixture_path("wine.ttl")]);
     let written = dir.join("saved-trace.json");
     over_wine("grade", &[&common::fixture_path("wine.ttl")])
-        .args(["--baseline", "--require", "no-wrong-answers"])
+        .args(["--baseline", "--allow", "unanswered"])
         .args(["--save-trace", written.to_str().unwrap()])
         .assert()
         .success();
@@ -434,7 +463,7 @@ fn a_dataset_flag_alone_is_a_usage_error() {
 }
 
 #[test]
-fn a_wrong_answer_fails_the_no_wrong_answers_requirement() {
+fn a_wrong_answer_fails_with_unanswered_allowed() {
     // Each spoils one question of an otherwise perfect trace in a way that
     // is an answer, not an abstention.
     type Spoil = fn(&mut Attempt);
@@ -462,7 +491,7 @@ fn a_wrong_answer_fails_the_no_wrong_answers_requirement() {
         let dir = tempdir();
         let path = dir.join("trace.json");
         trace.write(&path).unwrap();
-        let (code, json) = grade_json(&path, &["--require", "no-wrong-answers"]);
+        let (code, json) = grade_json(&path, &["--allow", "unanswered"]);
         assert_eq!(code, Some(1), "{case}: {json}");
         assert_eq!(json["summary"]["wrong"], 1, "{case}: {json}");
     }
@@ -499,12 +528,15 @@ fn over_wine(subcommand: &str, graphs: &[&Path]) -> Command {
 /// Grade `trace` against wine's benchmark with `args` added, as
 /// [`report_json`] does.
 fn grade_json(trace: &Path, args: &[&str]) -> (Option<i32>, serde_json::Value) {
-    report_json(
-        cli()
-            .args(["grade", "--benchmark", &fixture("wine-benchmark.ttl")])
-            .args(["--trace", trace.to_str().unwrap()])
-            .args(args),
-    )
+    report_json(grade_cmd(trace).args(args))
+}
+
+/// `grade` over wine's benchmark and `trace`, flags to come.
+fn grade_cmd(trace: &Path) -> Command {
+    let mut cmd = cli();
+    cmd.args(["grade", "--benchmark", &fixture("wine-benchmark.ttl")])
+        .args(["--trace", trace.to_str().unwrap()]);
+    cmd
 }
 
 /// Run a grading command with `--format json` and return the exit code and

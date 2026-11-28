@@ -29,12 +29,12 @@ pub fn Features() -> impl IntoView {
                 <FeatureCard
                     id="feature-exit-codes"
                     title="Exit codes and reports"
-                    blurb="0 when the trace meets what --require asks (every question passing, by default; with no-wrong-answers, none answered wrongly or left unattempted), 1 when it doesn't, and 2 when the input can't be graded: a trace for another benchmark or run over another graph, a field the format doesn't define, or two attempts at one question. --report also writes the grade as JSON."
+                    blurb="0 when every question passes or ends in an outcome --allow lets through (with --allow unanswered, a question left unanswered), 1 when one doesn't, and 2 when the input can't be graded: a trace for another benchmark or run over another graph, a field the format doesn't define, or two attempts at one question. --report also writes the grade as JSON."
                 />
                 <FeatureCard
                     id="feature-baseline"
                     title="A naive baseline"
-                    blurb="Finds records by label and looks one link away, never reading the key and never saying \"none on record\", so it leaves every closed-world negative unanswered. It gives a benchmark's CI something to grade under --require no-wrong-answers, and a real retriever a precision to beat."
+                    blurb="Finds records by label and looks one link away, never reading the key and never saying \"none on record\", so it leaves every closed-world negative unanswered. It gives a benchmark's CI something to grade with --allow unanswered, and a real retriever a precision to beat."
                 />
                 <FeatureCard
                     id="feature-schema"

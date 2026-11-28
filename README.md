@@ -64,22 +64,23 @@ cargo install cqa-grader
 
 ## Usage
 
-Grade a trace against a benchmark. Exit code 0 means the trace met what
-`--require` asks of it, 1 means it did not, 2 means the inputs were
-unusable. The default, `--require answered`, asks that every question pass
-its checks. `--require no-wrong-answers` tolerates a question left
-unanswered (a closed-world negative whose records were reached, with no
-"none on record" said) and still fails a wrong answer or an unattempted
-question; it is what a benchmark's CI asks of the baseline.
+Grade a trace against a benchmark. Exit code 0 means every question
+passed or ended in an outcome `--allow` lets through, 1 means one did not,
+2 means the inputs were unusable. By default every question must pass its
+checks. `--allow unanswered` lets through a question left unanswered (a
+closed-world negative whose records were reached, with no "none on record"
+said, or an ordered question answered with no `sequence`) and still fails
+a wrong answer or an unattempted question; it is how a benchmark's CI
+grades the baseline.
 
 ```bash
 cqa-grader grade --benchmark wine-benchmark.ttl --trace trace.json
-cqa-grader grade --benchmark wine-benchmark.ttl --trace trace.json --require no-wrong-answers
+cqa-grader grade --benchmark wine-benchmark.ttl --trace trace.json --allow unanswered
 cqa-grader grade --benchmark wine-benchmark.ttl --trace trace.json --format json --report report.json
 ```
 
 ```text
-wine-benchmark: grading cqa-grader baseline 0.1.0 over worked-example 0.2.1, requiring no wrong answers
+wine-benchmark: grading cqa-grader baseline 0.1.0 over worked-example 0.2.1, requiring every question to pass, allowing unanswered
   cq-02 lookup                  ok          recall 1.00  precision 0.02  retrieved 46
   cq-03 closed_world_negative   unanswered  recall 1.00  precision 0.18  retrieved 11
     absence-asserted: the key says none on record, and the attempt does not assert absence
@@ -132,7 +133,7 @@ question that failed.
 
 ```bash
 cqa-grader grade --benchmark wine-benchmark.ttl --baseline --graph wine.ttl \
-  --require no-wrong-answers
+  --allow unanswered
 ```
 
 Print the JSON Schema for the trace format:
@@ -225,7 +226,7 @@ reached, a citation retrieval never reached, or an attribution without its
 citations is a wrong answer whatever the prose says. `unattempted`: the
 trace holds no attempt. The text report shows the outcome in its verdict
 column, and the JSON report carries it per question, along with the
-requirement the grade was held to. Each failed check in the JSON report
+outcomes the grade `allowed`. Each failed check in the JSON report
 says how it failed, `silence` or `wrong`, and a question's outcome is its
 worst failure.
 
@@ -252,8 +253,8 @@ alone, and a retriever that cannot beat those numbers has not added
 anything.
 
 It never says "none on record", so it leaves every closed-world negative
-unanswered (wine's cq-03, as above), which `--require no-wrong-answers`
-tolerates. A negative's claim is about particular records,
+unanswered (wine's cq-03, as above), which `--allow unanswered` lets
+through. A negative's claim is about particular records,
 and which records is written in the key, not the question. "Is Bordeaux a
 red or white wine?" links Bordeaux and white, nothing joins them, and the
 answer is still on record; "What is the best choice of wine for grilled
@@ -272,11 +273,11 @@ the baseline was given, never the one the benchmark targets.
 ## Library
 
 ```rust
-use cqa_grader::{Benchmark, Require, Trace, grade};
+use cqa_grader::{Allowed, Benchmark, Trace, grade};
 
 let benchmark = Benchmark::from_path("wine-benchmark.ttl")?;
 let trace = Trace::from_path("trace.json")?;
-let report = grade(&benchmark, &trace, Require::Answered)?;
+let report = grade(&benchmark, &trace, Allowed::default())?;
 assert!(report.passed, "{}", report.to_text());
 # Ok::<(), cqa_grader::Error>(())
 ```

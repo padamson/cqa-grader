@@ -42,7 +42,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   every record the key ranks, ascending by its value at `ordered_by`, with
   tied records in any order and other records anywhere. An ordered
   question answered with no `sequence` ends `unanswered`, so the baseline
-  still meets `--require no-wrong-answers`; one out of order, or missing a
+  passes with `--allow unanswered`; one out of order, or missing a
   ranked record (an empty `sequence` misses them all), is `wrong`. Every
   record in a `sequence` must have been retrieved (`sequence-grounded`).
 - The trace format (`Trace`, `Attempt`, `System`), with a generated JSON
@@ -90,12 +90,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   is a question whose every failed check failed by silence: a closed-world
   negative whose records were reached with no absence asserted, or an
   ordered question with no `sequence`. Any other failure is a wrong
-  answer. `grade` holds the trace to a requirement (`Require`):
-  `answered`, the default, needs every question passed; `no-wrong-answers`
-  tolerates the unanswered and still fails a wrong answer or an
-  unattempted question, so the baseline meets it over wine. The CLI takes
-  it as `--require`, the report records it, and the text report names it
-  in its header and the outcome in its verdict column.
+  answer. A grade requires every question to pass, except the outcomes it
+  allows (`Allowed`, a set of `Allow`): `--allow unanswered` lets the
+  unanswered through and still fails a wrong answer or an unattempted
+  question, so the baseline passes over wine with it. The report records
+  what was allowed, and the text report names it in its header and the
+  outcome in its verdict column. `--require no-wrong-answers`, an earlier
+  spelling, still reads as `--allow unanswered`, and `--require answered`
+  as allowing nothing.
 - Unusable input is refused with exit code 2 rather than graded: a
   benchmark question missing its id, text or ground truth, two questions
   sharing an id, a closed-world negative with no unconnected anchors, a

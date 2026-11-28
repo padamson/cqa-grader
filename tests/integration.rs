@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use cqa_grader::{AnswerKind, Baseline, Benchmark, CheckName, Order, Outcome, Require, grade};
+use cqa_grader::{Allowed, AnswerKind, Baseline, Benchmark, CheckName, Order, Outcome, grade};
 
 mod common;
 
@@ -34,7 +34,7 @@ fn the_baseline_leaves_only_closed_world_negatives_unanswered() {
     let trace = baseline
         .run(&benchmark, benchmark.target_graph(), 1)
         .unwrap();
-    let report = grade(&benchmark, &trace, Require::Answered).unwrap();
+    let report = grade(&benchmark, &trace, Allowed::default()).unwrap();
     for r in &report.results {
         let failed: Vec<CheckName> = r
             .checks
@@ -113,7 +113,7 @@ fn entry_points_alone_are_not_enough() {
     let trace = baseline
         .run(&benchmark, benchmark.target_graph(), 0)
         .unwrap();
-    let report = grade(&benchmark, &trace, Require::Answered).unwrap();
+    let report = grade(&benchmark, &trace, Allowed::default()).unwrap();
     let failed: Vec<&str> = report
         .results
         .iter()

@@ -22,7 +22,7 @@ pub fn HowItWorks() -> impl IntoView {
                 "records it retrieved and the ones it cited. "
                 <code class="text-chalk-yellow">"cqa-grader grade"</code>
                 " compares the two and exits 1 if any question fails, or, with "
-                <code class="text-chalk-yellow">"--require no-wrong-answers"</code>
+                <code class="text-chalk-yellow">"--allow unanswered"</code>
                 ", only if one is answered wrongly or not attempted."
             </p>
             <CodeTabs tabs=vec![

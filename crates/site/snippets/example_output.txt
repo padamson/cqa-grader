@@ -1,4 +1,4 @@
-wine-benchmark: grading cqa-grader baseline 0.1.0 over worked-example 0.2.1, requiring no wrong answers
+wine-benchmark: grading cqa-grader baseline 0.1.0 over worked-example 0.2.1, requiring every question to pass, allowing unanswered
   cq-02 lookup                  ok          recall 1.00  precision 0.02  retrieved 46
   cq-03 closed_world_negative   unanswered  recall 1.00  precision 0.18  retrieved 11
     absence-asserted: the key says none on record, and the attempt does not assert absence

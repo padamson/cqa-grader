@@ -1,6 +1,6 @@
 # In a benchmark's own CI: the baseline shows every record an answer needs
 # can be found. It never says "none on record", so it leaves a closed-world
-# negative unanswered; --require no-wrong-answers tolerates that and still
+# negative unanswered; --allow unanswered lets that through and still
 # fails a wrong answer or a question not attempted. The graph states which
 # dataset it holds and at what version, and grading exits 2 unless that is
 # the benchmark's target.
@@ -8,4 +8,4 @@
   run: |
     cqa-grader grade --benchmark site/artifacts/wine-benchmark.ttl \
       --baseline --graph site/artifacts/wine.ttl \
-      --require no-wrong-answers --report report.json
+      --allow unanswered --report report.json

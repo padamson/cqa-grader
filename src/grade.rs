@@ -33,8 +33,8 @@
 //!
 //! Every question ends in one of four [`Outcome`]s: passed, unanswered
 //! (every check that failed did so by silence), wrong, or unattempted. A
-//! grade is held to a [`Require`]ment, which says which outcomes fail
-//! it. The variants of both carry the definitions.
+//! grade requires every question to pass, except the outcomes it
+//! [`Allow`]s. The variants of both carry the definitions.
 //!
 //! Recall and precision over `expected_anchors` are reported for every
 //! attempt as information. Recall of one is what `anchors-reached`
@@ -187,16 +187,16 @@ pub enum Outcome {
 
 impl Outcome {
     /// The verdict column of the text report: the outcome's name, in
-    /// capitals when `require` rejects it, so a reader scanning for them
+    /// capitals when `allowed` rejects it, so a reader scanning for them
     /// finds what failed the grade and nothing the grade let through.
-    fn label(self, require: Require) -> String {
+    fn label(self, allowed: &Allowed) -> String {
         let name = match self {
             Outcome::Passed => "ok",
             Outcome::Unanswered => "unanswered",
             Outcome::Wrong => "wrong",
             Outcome::Unattempted => "unattempted",
         };
-        if require.rejects(self) {
+        if allowed.rejects(self) {
             name.to_uppercase()
         } else {
             name.to_owned()
@@ -204,39 +204,61 @@ impl Outcome {
     }
 }
 
-/// What a trace must do for its grade to pass. The CLI takes it as
-/// `--require`, spelled as the JSON report spells it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, clap::ValueEnum)]
+/// An outcome besides passed that a grade may let through. The CLI takes
+/// each as `--allow`, spelled as the JSON report spells it. A wrong or
+/// unattempted question is never let through: tolerating the unattempted
+/// would pass an empty trace.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, clap::ValueEnum,
+)]
 #[serde(rename_all = "kebab-case")]
-pub enum Require {
-    /// Every question passed its checks, which is what answering one means
-    /// here: a wrong answer fails this as an unanswered question does.
-    #[default]
-    Answered,
-    /// No question answered wrongly and none left unattempted (tolerating
-    /// those would pass an empty trace). A question left unanswered (a
-    /// closed-world negative whose records were reached, with no absence
-    /// asserted) is tolerated, so a system that abstains on negatives can
-    /// meet it.
-    NoWrongAnswers,
+pub enum Allow {
+    /// A question left unanswered (a closed-world negative whose records
+    /// were reached, with no absence asserted, or an ordered question
+    /// answered with no sequence), so a system that abstains can pass.
+    Unanswered,
 }
 
-impl Require {
-    /// Whether a question with this outcome fails the requirement.
-    pub fn rejects(self, outcome: Outcome) -> bool {
+impl Allow {
+    /// The name as `--allow` and the report spell it.
+    pub fn as_str(self) -> &'static str {
         match self {
-            Require::Answered => outcome != Outcome::Passed,
-            Require::NoWrongAnswers => {
-                matches!(outcome, Outcome::Wrong | Outcome::Unattempted)
-            }
+            Allow::Unanswered => "unanswered",
         }
     }
 
-    /// The requirement in words, for the text report's header.
-    pub fn describe(self) -> &'static str {
+    /// The outcome it lets through.
+    fn outcome(self) -> Outcome {
         match self {
-            Require::Answered => "every question answered",
-            Require::NoWrongAnswers => "no wrong answers",
+            Allow::Unanswered => Outcome::Unanswered,
+        }
+    }
+}
+
+/// The outcomes a grade lets through besides passed. Empty by default, so
+/// every question must pass.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Allowed(BTreeSet<Allow>);
+
+impl Allowed {
+    /// A grade that lets `allow` through.
+    pub fn new(allow: impl IntoIterator<Item = Allow>) -> Self {
+        Allowed(allow.into_iter().collect())
+    }
+
+    /// Whether a question with this outcome fails the grade.
+    pub fn rejects(&self, outcome: Outcome) -> bool {
+        outcome != Outcome::Passed && !self.0.iter().any(|a| a.outcome() == outcome)
+    }
+
+    /// What the grade requires, in words, for the text report's header.
+    pub fn describe(&self) -> String {
+        let allowed: Vec<&str> = self.0.iter().map(|a| a.as_str()).collect();
+        if allowed.is_empty() {
+            "every question to pass".to_owned()
+        } else {
+            format!("every question to pass, allowing {}", allowed.join(" and "))
         }
     }
 }
@@ -288,9 +310,9 @@ pub struct Report {
     pub graph: Graph,
     /// The system that was graded.
     pub system: System,
-    /// What the trace was held to.
-    pub require: Require,
-    /// Whether the trace met it.
+    /// The outcomes besides passed the grade let through.
+    pub allowed: Allowed,
+    /// Whether every question passed or ended in an allowed outcome.
     pub passed: bool,
     /// The counts.
     pub summary: Summary,
@@ -328,7 +350,7 @@ impl Report {
             version,
             self.graph.dataset,
             self.graph.dataset_version,
-            self.require.describe()
+            self.allowed.describe()
         ));
         let width = self
             .results
@@ -339,12 +361,12 @@ impl Report {
         let verdict_width = self
             .results
             .iter()
-            .map(|r| r.outcome.label(self.require).len())
+            .map(|r| r.outcome.label(&self.allowed).len())
             .max()
             .unwrap_or(0);
         for r in &self.results {
             let label = format!("{} {}", r.question, kinds_label(&r.answer_kinds));
-            let verdict = r.outcome.label(self.require);
+            let verdict = r.outcome.label(&self.allowed);
             out.push_str(&format!(
                 "  {label:<width$}  {verdict:<verdict_width$}  recall {:.2}  precision {:.2}  retrieved {}\n",
                 r.recall, r.precision, r.retrieved
@@ -380,12 +402,13 @@ fn kinds_label(kinds: &[AnswerKind]) -> String {
         .join("+")
 }
 
-/// Grade a trace against a benchmark, holding it to `require`.
+/// Grade a trace against a benchmark, letting through what `allowed`
+/// allows besides a passed question.
 ///
 /// Fails with [`Error::Trace`] when the trace fails [`Trace::check`],
 /// names a different benchmark, or was run over a dataset or version other
 /// than the benchmark's target. Each is a usage error, not a failed grade.
-pub fn grade(benchmark: &Benchmark, trace: &Trace, require: Require) -> Result<Report> {
+pub fn grade(benchmark: &Benchmark, trace: &Trace, allowed: Allowed) -> Result<Report> {
     trace.check()?;
     if trace.benchmark != benchmark.id {
         return Err(Error::Trace(format!(
@@ -428,8 +451,8 @@ pub fn grade(benchmark: &Benchmark, trace: &Trace, require: Require) -> Result<R
         benchmark: benchmark.id.clone(),
         graph: trace.graph.clone(),
         system: trace.system.clone(),
-        require,
-        passed: results.iter().all(|r| !require.rejects(r.outcome)),
+        passed: results.iter().all(|r| !allowed.rejects(r.outcome)),
+        allowed,
         summary,
         results,
         unknown_attempts,
@@ -687,12 +710,12 @@ mod tests {
             .unwrap_or_else(|| panic!("no check {name} in {:?}", r.checks))
     }
 
-    /// Grade `attempts` against `benchmark` under the default requirement.
+    /// Grade `attempts` against `benchmark`, allowing nothing.
     fn graded(benchmark: &Benchmark, attempts: Vec<Attempt>) -> Report {
         grade(
             benchmark,
             &trace_with(benchmark, attempts),
-            Require::Answered,
+            Allowed::default(),
         )
         .unwrap()
     }
@@ -711,7 +734,7 @@ mod tests {
         let b = wine();
         let q = b.question("cq-03").unwrap();
         let t = trace_with(&b, vec![perfect(q), Attempt::empty("cq-03")]);
-        let err = grade(&b, &t, Require::Answered).unwrap_err();
+        let err = grade(&b, &t, Allowed::default()).unwrap_err();
         assert!(
             matches!(&err, Error::Trace(m) if m.contains("cq-03")),
             "{err}"
@@ -920,13 +943,13 @@ mod tests {
         let mut t = trace_with(&b, Vec::new());
         t.benchmark = "other".into();
         assert!(matches!(
-            grade(&b, &t, Require::Answered),
+            grade(&b, &t, Allowed::default()),
             Err(Error::Trace(_))
         ));
         let mut t = trace_with(&b, Vec::new());
         t.trace_format = "9.9".into();
         assert!(matches!(
-            grade(&b, &t, Require::Answered),
+            grade(&b, &t, Allowed::default()),
             Err(Error::Trace(_))
         ));
     }
@@ -949,7 +972,7 @@ mod tests {
         for (moved, value) in [(moved_dataset, "other"), (moved_version, "0.0.1")] {
             let mut t = trace_with(&b, Vec::new());
             t.graph = moved;
-            match grade(&b, &t, Require::Answered) {
+            match grade(&b, &t, Allowed::default()) {
                 Err(Error::Trace(m)) => assert!(
                     [value, &target.dataset, &target.dataset_version]
                         .iter()
@@ -1067,14 +1090,14 @@ mod tests {
         let mut t = trace_with(&b, Vec::new());
         t.graph.dataset_version = format!("{pinned}-dev");
         assert!(
-            grade(&b, &t, Require::Answered).is_ok(),
+            grade(&b, &t, Allowed::default()).is_ok(),
             "trace {pinned}-dev, key {pinned}"
         );
         let mut dev = b.clone();
         dev.target_dataset_version = format!("{pinned}-dev");
         let t = trace_with(&b, Vec::new());
         assert!(
-            grade(&dev, &t, Require::Answered).is_ok(),
+            grade(&dev, &t, Allowed::default()).is_ok(),
             "trace {pinned}, key {pinned}-dev"
         );
     }
@@ -1109,7 +1132,8 @@ mod tests {
 
     #[test]
     fn an_unanswered_negative_is_not_a_wrong_answer() {
-        // Both fail the default requirement; the outcome tells them apart.
+        // Both fail a grade that allows nothing; the outcome tells them
+        // apart.
         let b = wine();
         let report = graded(&b, vec![silent_negative(&b), false_absence(&b)]);
         assert_eq!(result(&report, "cq-03").outcome, Outcome::Unanswered);
@@ -1180,47 +1204,87 @@ mod tests {
         );
     }
 
-    #[test]
-    fn no_wrong_answers_tolerates_the_unanswered() {
-        assert!(!Require::NoWrongAnswers.rejects(Outcome::Unanswered));
-        assert!(Require::Answered.rejects(Outcome::Unanswered));
+    /// A grade that lets an unanswered question through.
+    fn unanswered() -> Allowed {
+        Allowed::new([Allow::Unanswered])
+    }
+
+    /// A grade that allows everything `--allow` can name.
+    fn everything() -> Allowed {
+        Allowed::new(<Allow as clap::ValueEnum>::value_variants().iter().copied())
     }
 
     #[test]
-    fn a_wrong_answer_fails_no_wrong_answers() {
-        assert!(Require::NoWrongAnswers.rejects(Outcome::Wrong));
+    fn allow_is_spelled_alike_by_the_cli_and_the_report() {
+        for &allow in <Allow as clap::ValueEnum>::value_variants() {
+            let cli = clap::ValueEnum::to_possible_value(&allow).unwrap();
+            assert_eq!(cli.get_name(), allow.as_str(), "{allow:?}");
+            assert_eq!(
+                serde_json::to_value(allow).unwrap(),
+                serde_json::json!(allow.as_str()),
+                "{allow:?}"
+            );
+        }
     }
 
     #[test]
-    fn an_unattempted_question_fails_no_wrong_answers() {
-        // Tolerating it would pass an empty trace.
-        assert!(Require::NoWrongAnswers.rejects(Outcome::Unattempted));
+    fn an_allowed_outcome_is_labelled_as_allow_spells_it() {
+        for &allow in <Allow as clap::ValueEnum>::value_variants() {
+            let label = allow.outcome().label(&Allowed::new([allow]));
+            assert_eq!(label, allow.as_str(), "{allow:?}");
+        }
     }
 
     #[test]
-    fn a_passed_question_is_rejected_by_neither_requirement() {
-        assert!(!Require::Answered.rejects(Outcome::Passed));
-        assert!(!Require::NoWrongAnswers.rejects(Outcome::Passed));
+    fn unanswered_passes_only_when_allowed() {
+        assert!(!unanswered().rejects(Outcome::Unanswered));
+        assert!(Allowed::default().rejects(Outcome::Unanswered));
     }
 
     #[test]
-    fn passed_follows_the_requirement() {
+    fn a_wrong_answer_is_never_allowed() {
+        assert!(everything().rejects(Outcome::Wrong));
+    }
+
+    #[test]
+    fn an_unattempted_question_is_never_allowed() {
+        // Allowing it would pass an empty trace.
+        assert!(everything().rejects(Outcome::Unattempted));
+    }
+
+    #[test]
+    fn a_passed_question_is_never_rejected() {
+        assert!(!Allowed::default().rejects(Outcome::Passed));
+        assert!(!everything().rejects(Outcome::Passed));
+    }
+
+    #[test]
+    fn passed_follows_what_is_allowed() {
         let b = wine();
         let t = trace_with(&b, abstaining(&b));
-        let tolerant = grade(&b, &t, Require::NoWrongAnswers).unwrap();
-        assert_eq!(tolerant.require, Require::NoWrongAnswers);
+        let tolerant = grade(&b, &t, unanswered()).unwrap();
+        assert_eq!(tolerant.allowed, unanswered());
         assert!(tolerant.passed, "{}", tolerant.to_text());
-        let strict = grade(&b, &t, Require::Answered).unwrap();
+        let strict = grade(&b, &t, Allowed::default()).unwrap();
         assert!(!strict.passed, "{}", strict.to_text());
     }
 
     #[test]
-    fn text_rendering_names_the_requirement() {
+    fn text_rendering_names_what_is_allowed() {
         let b = wine();
-        let report = grade(&b, &trace_with(&b, Vec::new()), Require::NoWrongAnswers).unwrap();
-        let text = report.to_text();
-        let header = text.lines().next().unwrap();
-        assert!(header.ends_with("requiring no wrong answers"), "{header}");
+        let header = |allowed: &Allowed| {
+            let report = grade(&b, &trace_with(&b, Vec::new()), allowed.clone()).unwrap();
+            report.to_text().lines().next().unwrap().to_owned()
+        };
+        let none = header(&Allowed::default());
+        assert!(!none.contains("allowing"), "{none}");
+        for &allow in <Allow as clap::ValueEnum>::value_variants() {
+            let one = header(&Allowed::new([allow]));
+            assert!(
+                one.ends_with(&format!("allowing {}", allow.as_str())),
+                "{one}"
+            );
+        }
     }
 
     #[test]
@@ -1233,12 +1297,12 @@ mod tests {
     }
 
     #[test]
-    fn an_outcome_the_requirement_tolerates_is_in_lowercase() {
-        // Capitals mark what failed the grade, and under no-wrong-answers
+    fn an_allowed_outcome_is_in_lowercase() {
+        // Capitals mark what failed the grade, and with unanswered allowed
         // an unanswered negative did not.
         let b = wine();
         let t = trace_with(&b, vec![silent_negative(&b)]);
-        let text = grade(&b, &t, Require::NoWrongAnswers).unwrap().to_text();
+        let text = grade(&b, &t, unanswered()).unwrap().to_text();
         assert!(line(&text, "cq-03").contains("  unanswered  "), "{text}");
         assert!(line(&text, "cq-02").contains("  UNATTEMPTED  "), "{text}");
     }
@@ -1422,12 +1486,12 @@ mod tests {
     }
 
     #[test]
-    fn an_unanswered_order_passes_no_wrong_answers() {
-        // The baseline gives no sequence, and a benchmark's CI holds it to
-        // this requirement.
+    fn an_unanswered_order_passes_when_unanswered_is_allowed() {
+        // The baseline gives no sequence, and a benchmark's CI grades it
+        // with unanswered allowed.
         let b = ordered_by_rank(&[("a", "1"), ("b", "2")]);
         let attempt = perfect(&b.questions[0]);
-        let report = grade(&b, &trace_with(&b, vec![attempt]), Require::NoWrongAnswers).unwrap();
+        let report = grade(&b, &trace_with(&b, vec![attempt]), unanswered()).unwrap();
         assert!(report.passed, "{}", report.to_text());
         assert_eq!(report.summary.unanswered, 1);
     }
