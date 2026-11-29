@@ -20,10 +20,12 @@ use serde::{Deserialize, Serialize};
 use crate::{Error, Result};
 
 /// The trace format version this crate writes.
-pub const TRACE_FORMAT: &str = "0.2";
+pub const TRACE_FORMAT: &str = "0.3";
 
-/// Every trace format version this crate reads. 0.2 adds `sequence`.
-const READS: [&str; 2] = ["0.1", TRACE_FORMAT];
+/// Every trace format version this crate reads. 0.2 adds `sequence`; 0.3
+/// names the graphs a trace was made over in `graphs`, where 0.1 and 0.2
+/// name one in `graph`.
+const READS: [&str; 3] = ["0.1", "0.2", TRACE_FORMAT];
 
 /// The system that produced a trace.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -40,12 +42,12 @@ pub struct System {
     pub notes: Option<String>,
 }
 
-/// The graph a system ran over, named the way a benchmark names its target.
+/// A dataset a system ran over, named the way a benchmark names its targets.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Graph {
     /// The dataset, as the benchmark's target names it: the `cqa:dataset`
-    /// of its one `cqa:target_datasets` entry, or cqa 0.1's
+    /// of a `cqa:target_datasets` entry, or cqa 0.1's
     /// `cqa:target_dataset` (for wine, `worked-example`).
     pub dataset: String,
     /// The dataset's version, as the entry's `pav:version` or cqa 0.1's
@@ -88,6 +90,42 @@ impl std::fmt::Display for Graph {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?} version {:?}", self.dataset, self.dataset_version)
     }
+}
+
+/// The first dataset named twice among `sorted`, graphs in their order.
+pub(crate) fn repeated_dataset<'a>(
+    sorted: impl IntoIterator<Item = &'a Graph>,
+) -> Option<&'a Graph> {
+    let sorted: Vec<&Graph> = sorted.into_iter().collect();
+    sorted
+        .windows(2)
+        .find(|w| w[0].dataset == w[1].dataset)
+        .map(|w| w[0])
+}
+
+/// What is wrong with graphs that name one dataset twice, `sorted` being
+/// the graphs in their order.
+fn named_twice(sorted: &[&Graph]) -> Option<String> {
+    let twice = repeated_dataset(sorted.iter().copied())?;
+    Some(format!(
+        "the trace names dataset {:?} twice: {}",
+        twice.dataset,
+        named(
+            sorted
+                .iter()
+                .copied()
+                .filter(|g| g.dataset == twice.dataset)
+        )
+    ))
+}
+
+/// Graphs as errors name them, joined by commas.
+pub(crate) fn named<'a>(graphs: impl IntoIterator<Item = &'a Graph>) -> String {
+    graphs
+        .into_iter()
+        .map(Graph::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// What a system did with one question.
@@ -135,34 +173,163 @@ impl Attempt {
 }
 
 /// A system's attempts at every question in one benchmark.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(try_from = "TraceJson")]
 pub struct Trace {
-    /// The trace format version: `0.2`, or `0.1`, which has no `sequence`.
+    /// The trace format version: `0.3`, or `0.2` or `0.1`, which name one
+    /// graph, and of which `0.1` has no `sequence`.
     pub trace_format: String,
     /// The `cqa:id` of the benchmark these attempts answer (for wine,
     /// `wine-benchmark`).
     pub benchmark: String,
-    /// The graph the attempts were made over. Grading refuses a trace whose
-    /// graph is not the benchmark's target, since anchors written against
-    /// one version of a dataset say nothing about retrieval over another.
-    pub graph: Graph,
+    /// The graphs the attempts were made over, one per dataset. Grading
+    /// refuses a trace whose graphs are not the benchmark's targets, since
+    /// anchors written against one version of a dataset say nothing about
+    /// retrieval over another.
+    pub graphs: BTreeSet<Graph>,
     /// The system under test.
     pub system: System,
     /// One attempt per question. A question with no attempt fails.
     pub attempts: Vec<Attempt>,
 }
 
+/// A trace as its JSON holds it, in any format this crate reads.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(
+    rename = "Trace",
+    description = "A system's attempts at every question in one benchmark.",
+    extend(
+        "if" = {"properties": {"trace_format": {"const": "0.3"}}},
+        "then" = {
+            "required": ["graphs"],
+            "properties": {
+                "graph": {"type": "null"},
+                "graphs": {"type": "array", "minItems": 1, "uniqueItems": true}
+            }
+        },
+        "else" = {
+            "required": ["graph"],
+            "properties": {"graph": {"type": "object"}, "graphs": {"type": "null"}}
+        }
+    )
+)]
+struct TraceJson {
+    /// The trace format version: `0.3`, or `0.2` or `0.1`, which name their
+    /// graph in `graph`, and of which `0.1` has no `sequence`.
+    trace_format: String,
+    /// The `cqa:id` of the benchmark these attempts answer (for wine,
+    /// `wine-benchmark`).
+    benchmark: String,
+    /// The graph the attempts were made over, in formats `0.1` and `0.2`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    graph: Option<Graph>,
+    /// The graphs the attempts were made over, one per dataset, in format
+    /// `0.3`. Grading refuses a trace whose graphs are not the benchmark's
+    /// targets, since anchors written against one version of a dataset say
+    /// nothing about retrieval over another.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    graphs: Option<Vec<Graph>>,
+    /// The system under test.
+    system: System,
+    /// One attempt per question. A question with no attempt fails.
+    attempts: Vec<Attempt>,
+}
+
+impl TryFrom<TraceJson> for Trace {
+    type Error = String;
+
+    fn try_from(json: TraceJson) -> std::result::Result<Self, String> {
+        let format = json.trace_format;
+        check_format(&format).map_err(|e| e.to_string())?;
+        let graphs = match (format == TRACE_FORMAT, json.graph, json.graphs) {
+            (true, None, Some(mut graphs)) => {
+                // Read as a list, since a set would drop a graph named twice.
+                graphs.sort();
+                if let Some(twice) = named_twice(&graphs.iter().collect::<Vec<_>>()) {
+                    return Err(twice);
+                }
+                graphs.into_iter().collect()
+            }
+            (false, Some(graph), None) => BTreeSet::from([graph]),
+            (true, Some(_), _) => {
+                return Err(format!(
+                    "`graph` is a field of trace_format \"0.1\" and \"0.2\"; \
+                     {format:?} names its graphs in `graphs`"
+                ));
+            }
+            (false, _, Some(_)) => {
+                return Err(format!(
+                    "`graphs` is a field of trace_format {TRACE_FORMAT:?}, and this trace is \
+                     {format:?}, which names its one graph in `graph`"
+                ));
+            }
+            (true, None, None) => return Err("missing field `graphs`".into()),
+            (false, None, None) => return Err("missing field `graph`".into()),
+        };
+        Ok(Trace {
+            trace_format: format,
+            benchmark: json.benchmark,
+            graphs,
+            system: json.system,
+            attempts: json.attempts,
+        })
+    }
+}
+
+/// A trace serializes only if it passes [`Trace::check`], so what is written
+/// is a trace this crate reads back.
+impl Serialize for Trace {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        self.check().map_err(serde::ser::Error::custom)?;
+        TraceJson::from(self.clone()).serialize(serializer)
+    }
+}
+
+impl From<Trace> for TraceJson {
+    fn from(trace: Trace) -> Self {
+        // A trace in an older format names its one graph as that format
+        // does, so a trace read in and written out keeps its format.
+        let (graph, graphs) = match trace.graphs.first() {
+            Some(one) if trace.graphs.len() == 1 && trace.names_one_graph() => {
+                (Some(one.clone()), None)
+            }
+            _ => (None, Some(trace.graphs.into_iter().collect())),
+        };
+        TraceJson {
+            trace_format: trace.trace_format,
+            benchmark: trace.benchmark,
+            graph,
+            graphs,
+            system: trace.system,
+            attempts: trace.attempts,
+        }
+    }
+}
+
 impl Trace {
-    /// A trace with no attempts yet.
-    pub fn new(benchmark: impl Into<String>, graph: Graph, system: System) -> Self {
+    /// A trace over `graphs`, with no attempts yet.
+    pub fn new(
+        benchmark: impl Into<String>,
+        graphs: impl IntoIterator<Item = Graph>,
+        system: System,
+    ) -> Self {
         Trace {
             trace_format: TRACE_FORMAT.to_string(),
             benchmark: benchmark.into(),
-            graph,
+            graphs: graphs.into_iter().collect(),
             system,
             attempts: Vec::new(),
         }
+    }
+
+    /// Whether the trace is in a format that names one graph: `0.1` or
+    /// `0.2`, where `0.3` names every graph it was run over.
+    pub(crate) fn names_one_graph(&self) -> bool {
+        self.trace_format != TRACE_FORMAT
     }
 
     /// Read a trace from a JSON file.
@@ -186,16 +353,18 @@ impl Trace {
     }
 
     /// The format version is one this crate reads, every field is one that
-    /// version has, and no question is attempted twice.
+    /// version has, the graphs name each dataset once, and no question is
+    /// attempted twice.
     pub fn check(&self) -> Result<()> {
         check_format(&self.trace_format)?;
+        self.check_graphs()?;
         for attempt in &self.attempts {
             let Some(sequence) = &attempt.sequence else {
                 continue;
             };
             if self.trace_format == "0.1" {
                 return Err(Error::Trace(format!(
-                    "{}: `sequence` is a field of trace_format \"0.2\", and this trace is \"0.1\"",
+                    "{}: `sequence` is a field of trace_format \"0.2\" and later, and this trace is \"0.1\"",
                     attempt.question
                 )));
             }
@@ -221,13 +390,34 @@ impl Trace {
         }
     }
 
-    /// Serialize to pretty-printed JSON.
+    fn check_graphs(&self) -> Result<()> {
+        if self.graphs.is_empty() {
+            return Err(Error::Trace("the trace names no graph".into()));
+        }
+        if self.names_one_graph() && self.graphs.len() > 1 {
+            return Err(Error::Trace(format!(
+                "trace_format {:?} names one graph, and this trace names {}: {}",
+                self.trace_format,
+                self.graphs.len(),
+                named(&self.graphs)
+            )));
+        }
+        match named_twice(&self.graphs.iter().collect::<Vec<_>>()) {
+            Some(twice) => Err(Error::Trace(twice)),
+            None => Ok(()),
+        }
+    }
+
+    /// [`Check`](Self::check) the trace and serialize it to pretty-printed
+    /// JSON.
     pub fn to_json(&self) -> Result<String> {
+        self.check()?;
         Ok(serde_json::to_string_pretty(self)?)
     }
 
-    /// Write to a JSON file.
+    /// [`Check`](Self::check) the trace and write it to a JSON file.
     pub fn write(&self, path: impl AsRef<Path>) -> Result<()> {
+        self.check()?;
         write_json(path, self)
     }
 
@@ -285,9 +475,14 @@ pub(crate) mod tests {
 
     /// Dataset `d` at version `1`, the graph the test benchmarks target.
     pub(crate) fn graph() -> Graph {
+        at("d", "1")
+    }
+
+    /// Dataset `dataset` at version `version`.
+    pub(crate) fn at(dataset: &str, version: &str) -> Graph {
         Graph {
-            dataset: "d".into(),
-            dataset_version: "1".into(),
+            dataset: dataset.into(),
+            dataset_version: version.into(),
         }
     }
 
@@ -295,7 +490,7 @@ pub(crate) mod tests {
     fn attempt_finds_by_question_id() {
         let mut trace = Trace::new(
             "b",
-            graph(),
+            [graph()],
             System {
                 name: "s".into(),
                 version: None,
@@ -347,7 +542,7 @@ pub(crate) mod tests {
     fn round_trips_through_json() {
         let mut trace = Trace::new(
             "wine-benchmark",
-            graph(),
+            [graph()],
             System {
                 name: "test".into(),
                 version: Some("0".into()),
@@ -451,17 +646,193 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_new_trace_is_in_format_0_2() {
+    fn a_new_trace_is_in_format_0_3() {
         let trace = Trace::new(
             "b",
-            graph(),
+            [graph()],
             System {
                 name: "s".into(),
                 version: None,
                 notes: None,
             },
         );
-        assert_eq!(trace.trace_format, "0.2");
+        assert_eq!(trace.trace_format, "0.3");
+    }
+
+    /// A format 0.3 trace over `graphs`, a JSON array, with no attempts.
+    fn over(graphs: &str) -> String {
+        naming("0.3", &format!(r#""graphs": {graphs},"#))
+    }
+
+    #[test]
+    fn a_format_0_3_trace_reads_every_graph() {
+        let json = over(
+            r#"[{"dataset": "d", "dataset_version": "1"},
+                {"dataset": "e", "dataset_version": "2"}]"#,
+        );
+
+        let trace = Trace::from_json(&json).unwrap();
+
+        assert_eq!(trace.graphs, BTreeSet::from([graph(), at("e", "2")]));
+    }
+
+    #[test]
+    fn a_trace_naming_one_dataset_twice_is_refused() {
+        // At two versions, as no one run could have been made over, or at
+        // one, which a set of graphs would read as a single graph.
+        for second in ["2", "1"] {
+            let json = over(&format!(
+                r#"[{{"dataset": "d", "dataset_version": "1"}},
+                    {{"dataset": "e", "dataset_version": "1"}},
+                    {{"dataset": "d", "dataset_version": "{second}"}}]"#
+            ));
+
+            let err = Trace::from_json(&json).unwrap_err();
+
+            let expected = format!(r#""d" version "1", "d" version "{second}""#);
+            assert!(
+                matches!(&err, Error::Json(e) if e.to_string().contains(&expected)),
+                "{second}: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_trace_built_naming_one_dataset_twice_fails_its_check() {
+        let mut trace =
+            Trace::from_json(&over(r#"[{"dataset": "d", "dataset_version": "1"}]"#)).unwrap();
+        trace.graphs.insert(at("d", "2"));
+
+        let err = trace.check().unwrap_err();
+
+        assert!(
+            matches!(&err, Error::Trace(m) if m.contains(r#""d" version "1", "d" version "2""#)),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_trace_naming_no_graph_is_refused() {
+        let err = Trace::from_json(&over("[]")).unwrap_err();
+
+        assert!(
+            matches!(&err, Error::Trace(m) if m.contains("no graph")),
+            "{err}"
+        );
+    }
+
+    /// A trace in format `format` with no attempts, naming its graphs by
+    /// `graphs`: the JSON members that do, each with its trailing comma.
+    fn naming(format: &str, graphs: &str) -> String {
+        format!(
+            r#"{{"trace_format": "{format}", "benchmark": "b", {graphs}
+                "system": {{"name": "s"}}, "attempts": []}}"#
+        )
+    }
+
+    #[test]
+    fn a_trace_naming_its_graphs_in_another_formats_field_is_refused_naming_both() {
+        // 0.3 names its graphs in `graphs`, 0.2 its one graph in `graph`.
+        for (json, field, format) in [
+            (
+                naming(
+                    "0.3",
+                    r#""graph": {"dataset": "d", "dataset_version": "1"},"#,
+                ),
+                "`graph`",
+                "\"0.3\"",
+            ),
+            (
+                naming(
+                    "0.2",
+                    r#""graphs": [{"dataset": "d", "dataset_version": "1"}],"#,
+                ),
+                "`graphs`",
+                "\"0.2\"",
+            ),
+        ] {
+            let err = Trace::from_json(&json).unwrap_err();
+            assert!(
+                matches!(&err, Error::Json(e) if e.to_string().contains(field) && e.to_string().contains(format)),
+                "{field}: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_trace_naming_no_graph_field_is_refused_naming_its_formats_field() {
+        for (format, field) in [("0.3", "`graphs`"), ("0.2", "`graph`")] {
+            let err = Trace::from_json(&naming(format, "")).unwrap_err();
+            assert!(
+                matches!(&err, Error::Json(e) if e.to_string().contains(field)),
+                "{format}: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_trace_read_without_from_json_still_refuses_a_format_it_does_not_read() {
+        // A newer format naming a `graph` is not read as an older one.
+        let json = naming(
+            "9.9",
+            r#""graph": {"dataset": "d", "dataset_version": "1"},"#,
+        );
+
+        let err = serde_json::from_str::<Trace>(&json).unwrap_err();
+
+        assert!(err.to_string().contains("9.9"), "{err}");
+    }
+
+    #[test]
+    fn an_older_trace_written_out_keeps_its_format() {
+        // So reading a 0.2 trace and saving it gives a trace a 0.2 grader reads.
+        for format in ["0.1", "0.2"] {
+            let json = one_attempt(format, r#"{"question": "q"}"#);
+            let trace = Trace::from_json(&json).unwrap();
+
+            let written: serde_json::Value =
+                serde_json::from_str(&trace.to_json().unwrap()).unwrap();
+
+            assert_eq!(
+                (
+                    &written["trace_format"],
+                    &written["graph"],
+                    written.get("graphs")
+                ),
+                (
+                    &serde_json::json!(format),
+                    &serde_json::json!({"dataset": "d", "dataset_version": "1"}),
+                    None
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn a_trace_that_fails_its_check_does_not_serialize() {
+        // Through serde directly, as a caller that skips `to_json` would.
+        let mut trace = Trace::from_json(&one_attempt("0.2", r#"{"question": "q"}"#)).unwrap();
+        trace.graphs.insert(at("e", "1"));
+
+        let err = serde_json::to_string(&trace).unwrap_err();
+
+        assert!(err.to_string().contains("\"0.2\""), "{err}");
+    }
+
+    #[test]
+    fn an_older_format_naming_several_graphs_is_refused_and_not_written() {
+        // Written, it would be a file this crate refuses to read back.
+        let mut trace = Trace::from_json(&one_attempt("0.2", r#"{"question": "q"}"#)).unwrap();
+        trace.graphs.insert(at("e", "1"));
+
+        let errs = [trace.check().unwrap_err(), trace.to_json().unwrap_err()];
+
+        for err in &errs {
+            assert!(
+                matches!(err, Error::Trace(m) if m.contains("\"0.2\"") && m.contains("\"e\"")),
+                "{err}"
+            );
+        }
     }
 
     #[test]

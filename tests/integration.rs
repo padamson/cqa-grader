@@ -21,8 +21,12 @@ fn wines_graph_states_its_benchmarks_target() {
     // on this, so a fixture regen that moves one off the other fails here.
     let (benchmark, baseline) = wine();
     assert_eq!(
-        baseline.stated_graph().unwrap(),
-        Some(benchmark.target_graph())
+        baseline
+            .stated_graph()
+            .unwrap()
+            .into_iter()
+            .collect::<BTreeSet<_>>(),
+        benchmark.target_datasets
     );
 }
 
@@ -32,7 +36,7 @@ fn the_baseline_leaves_only_closed_world_negatives_unanswered() {
     // fails its own check and nothing else does, which is an abstention.
     let (benchmark, baseline) = wine();
     let trace = baseline
-        .run(&benchmark, benchmark.target_graph(), 1)
+        .run(&benchmark, benchmark.target_datasets.clone(), 1)
         .unwrap();
     let report = grade(&benchmark, &trace, Allowed::default()).unwrap();
     for r in &report.results {
@@ -64,13 +68,12 @@ fn the_baseline_never_reads_the_key() {
     // citations to the floor would differ.
     let (benchmark, baseline) = wine();
     let honest = baseline
-        .run(&benchmark, benchmark.target_graph(), 1)
+        .run(&benchmark, benchmark.target_datasets.clone(), 1)
         .unwrap();
     let mut blind = benchmark.clone();
     blind.target_schema.clear();
     blind.target_schema_version.clear();
-    blind.target_dataset.clear();
-    blind.target_dataset_version.clear();
+    blind.target_datasets.clear();
     blind.limits.retrieval_budget = Some(1);
     blind.limits.citation_precision_floor = Some(1.0);
     for q in &mut blind.questions {
@@ -86,7 +89,9 @@ fn the_baseline_never_reads_the_key() {
             tiers: vec![BTreeSet::from(["https://example.org/r".to_string()])],
         });
     }
-    let blinded = baseline.run(&blind, benchmark.target_graph(), 1).unwrap();
+    let blinded = baseline
+        .run(&blind, benchmark.target_datasets.clone(), 1)
+        .unwrap();
     assert_eq!(honest, blinded);
 }
 
@@ -95,7 +100,7 @@ fn the_baseline_never_asserts_absence() {
     let (benchmark, baseline) = wine();
     for hops in 0..=2 {
         let trace = baseline
-            .run(&benchmark, benchmark.target_graph(), hops)
+            .run(&benchmark, benchmark.target_datasets.clone(), hops)
             .unwrap();
         let asserted: Vec<&str> = trace
             .attempts
@@ -115,7 +120,7 @@ fn entry_points_alone_are_not_enough() {
     // Recorded so a change in the fixture or the linker is noticed.
     let (benchmark, baseline) = wine();
     let trace = baseline
-        .run(&benchmark, benchmark.target_graph(), 0)
+        .run(&benchmark, benchmark.target_datasets.clone(), 0)
         .unwrap();
     let report = grade(&benchmark, &trace, Allowed::default()).unwrap();
     let failed: Vec<&str> = report

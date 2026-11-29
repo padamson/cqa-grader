@@ -206,7 +206,7 @@ impl Retrieval {
                 dataset_version,
             });
         let (graph, named_by) = over(stated, given)?;
-        Ok((retriever.run(b, graph, self.hops)?, named_by))
+        Ok((retriever.run(b, [graph].into(), self.hops)?, named_by))
     }
 }
 

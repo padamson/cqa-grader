@@ -26,7 +26,7 @@ use serde::de::IntoDeserializer;
 use serde::{Deserialize, Serialize};
 
 use crate::rdf::{load_turtle, select};
-use crate::trace::Graph;
+use crate::trace::{Graph, repeated_dataset};
 use crate::{Error, Result};
 
 const CQA: &str = "https://w3id.org/cqa/";
@@ -119,7 +119,7 @@ pub struct Order {
     pub tiers: Vec<BTreeSet<String>>,
 }
 
-/// A named set of questions, evaluated against one knowledge graph.
+/// A named set of questions, evaluated against the datasets it targets.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Benchmark {
     /// The short identifier (`cqa:id`), which a trace names.
@@ -132,13 +132,10 @@ pub struct Benchmark {
     pub target_schema: String,
     /// The version of that schema the anchors were written against.
     pub target_schema_version: String,
-    /// Which instance graph the anchors resolve in: cqa 0.1's
-    /// `target_dataset`, or the `dataset` of the one entry in cqa 0.2's
-    /// `target_datasets`.
-    pub target_dataset: String,
-    /// The version of that dataset: cqa 0.1's `target_dataset_version`, or
-    /// the entry's `version`.
-    pub target_dataset_version: String,
+    /// The datasets the anchors resolve in, each at its version: the
+    /// entries of cqa 0.2's `target_datasets`, or cqa 0.1's one
+    /// `target_dataset` at its `target_dataset_version`.
+    pub target_datasets: BTreeSet<Graph>,
     /// The limits it sets on what any answer may cost.
     pub limits: Limits,
     /// The questions, in `cqa:id` order.
@@ -242,14 +239,13 @@ pub enum Refusal {
     /// the YAML, a bare string where the entry belongs.
     #[error("{0}: not a TargetDataset; an entry of target_datasets gives its dataset and version")]
     NotATargetDataset(String),
-    /// A benchmark whose `target_datasets` lists more than one dataset.
-    /// cqa 0.2 allows it; this grader grades against one graph.
-    #[error("{benchmark}: targets {count} datasets; this grader grades a benchmark against one")]
-    SeveralTargetDatasets {
+    /// A benchmark whose `target_datasets` names one dataset twice.
+    #[error("{benchmark}: targets dataset {dataset:?} more than once")]
+    RepeatedTargetDataset {
         /// The benchmark's id.
         benchmark: String,
-        /// How many it lists.
-        count: usize,
+        /// The dataset.
+        dataset: String,
     },
     /// A benchmark that names no target in either shape.
     #[error(
@@ -566,7 +562,7 @@ impl Benchmark {
         }
 
         let id = required(benchmark, "id")?;
-        let entries = values(benchmark, "target_datasets")?
+        let entries: Vec<Result<TargetEntry>> = values(benchmark, "target_datasets")?
             .iter()
             .map(|target| {
                 let Some(record) = of_type("TargetDataset").find(|i| i.id == *target) else {
@@ -580,8 +576,8 @@ impl Benchmark {
                     version: single_as(record, &name, "version")?,
                 })
             })
-            .collect::<Result<Vec<_>>>()?;
-        let target = one_target(
+            .collect();
+        let target_datasets = targets(
             &id,
             (
                 single(benchmark, "target_dataset")?,
@@ -600,8 +596,7 @@ impl Benchmark {
             name: single(benchmark, "name")?,
             target_schema,
             target_schema_version,
-            target_dataset: target.dataset,
-            target_dataset_version: target.dataset_version,
+            target_datasets,
             limits,
             iri: instance_iri_string(&loaded.schema, benchmark),
             questions,
@@ -661,7 +656,7 @@ impl Benchmark {
         };
         let target_schema = required_pin("ts", "target_schema")?;
         let target_schema_version = required_pin("tsv", "target_schema_version")?;
-        let target = one_target(
+        let target_datasets = targets(
             &id,
             (
                 pin("td", "target_dataset")?,
@@ -781,8 +776,7 @@ impl Benchmark {
             name: row.get("name"),
             target_schema,
             target_schema_version,
-            target_dataset: target.dataset,
-            target_dataset_version: target.dataset_version,
+            target_datasets,
             limits,
             questions: questions.into_values().collect(),
         }
@@ -792,6 +786,23 @@ impl Benchmark {
     /// Fold the sub-property slots into the anchors, refuse a question no
     /// check could grade, and put the questions in `cqa:id` order. Both
     /// readers end here, so they refuse the same keys.
+    /// The benchmark targets at least one dataset, and each once. The
+    /// readers refuse a benchmark that does not, and this refuses one built
+    /// without them.
+    pub(crate) fn check_targets(&self) -> Result<()> {
+        if self.target_datasets.is_empty() {
+            return Err(Refusal::NoTarget(self.id.clone()).into());
+        }
+        match repeated_dataset(&self.target_datasets) {
+            Some(twice) => Err(Refusal::RepeatedTargetDataset {
+                benchmark: self.id.clone(),
+                dataset: twice.dataset.clone(),
+            }
+            .into()),
+            None => Ok(()),
+        }
+    }
+
     fn checked(mut self) -> Result<Self> {
         if self.questions.is_empty() {
             return Err(Refusal::NoQuestions(self.iri).into());
@@ -849,14 +860,6 @@ impl Benchmark {
         Ok(self)
     }
 
-    /// The graph the anchors resolve in: the target dataset at its version.
-    pub fn target_graph(&self) -> Graph {
-        Graph {
-            dataset: self.target_dataset.clone(),
-            dataset_version: self.target_dataset_version.clone(),
-        }
-    }
-
     /// Look a question up by its `cqa:id`.
     pub fn question(&self, id: &str) -> Option<&Question> {
         self.questions.iter().find(|q| q.id == id)
@@ -869,46 +872,65 @@ struct TargetEntry {
     version: Option<String>,
 }
 
-/// The graph a benchmark targets, from whichever shape names it: cqa 0.2's
-/// `target_datasets` (`entries`), or cqa 0.1's `target_dataset` and
+/// The datasets a benchmark targets, from whichever shape names them: cqa
+/// 0.2's `target_datasets` (`entries`), or cqa 0.1's `target_dataset` and
 /// `target_dataset_version` (`pair`). Both readers end here.
-fn one_target(
+fn targets(
     benchmark: &str,
     pair: (Option<String>, Option<String>),
-    mut entries: Vec<TargetEntry>,
-) -> Result<Graph> {
-    if entries.len() > 1 {
-        return Err(Refusal::SeveralTargetDatasets {
+    entries: Vec<Result<TargetEntry>>,
+) -> Result<BTreeSet<Graph>> {
+    match (entries.is_empty(), pair) {
+        (false, (Some(_), _) | (_, Some(_))) => {
+            Err(Refusal::TwoTargetShapes(benchmark.into()).into())
+        }
+        (false, _) => target_entries(benchmark, entries),
+        (true, (None, None)) => Err(Refusal::NoTarget(benchmark.into()).into()),
+        (true, (dataset, version)) => Ok(BTreeSet::from([Graph {
+            dataset: dataset.ok_or_else(|| Refusal::missing(benchmark, "target_dataset"))?,
+            dataset_version: version
+                .ok_or_else(|| Refusal::missing(benchmark, "target_dataset_version"))?,
+        }])),
+    }
+}
+
+/// The graphs cqa 0.2's `target_datasets` entries name, each dataset once.
+fn target_entries(benchmark: &str, entries: Vec<Result<TargetEntry>>) -> Result<BTreeSet<Graph>> {
+    let record = entry_name(benchmark);
+    let mut faults = Vec::new();
+    let mut graphs = Vec::new();
+    for entry in entries {
+        match entry {
+            Ok(TargetEntry {
+                dataset: Some(dataset),
+                version: Some(dataset_version),
+            }) => graphs.push(Graph {
+                dataset,
+                dataset_version,
+            }),
+            Ok(TargetEntry { dataset: None, .. }) => {
+                faults.push(Refusal::missing(&record, "dataset").into())
+            }
+            Ok(TargetEntry { version: None, .. }) => {
+                faults.push(Refusal::missing(&record, "version").into())
+            }
+            Err(fault) => faults.push(fault),
+        }
+    }
+    // The readers meet the entries in different orders. Of several faults
+    // this gives the first by its message, so both refuse alike.
+    if let Some(fault) = faults.into_iter().min_by_key(Error::to_string) {
+        return Err(fault);
+    }
+    graphs.sort();
+    if let Some(twice) = repeated_dataset(&graphs) {
+        return Err(Refusal::RepeatedTargetDataset {
             benchmark: benchmark.into(),
-            count: entries.len(),
+            dataset: twice.dataset.clone(),
         }
         .into());
     }
-    let (dataset, dataset_version) = match (entries.pop(), pair) {
-        (Some(_), (Some(_), _) | (_, Some(_))) => {
-            return Err(Refusal::TwoTargetShapes(benchmark.into()).into());
-        }
-        (Some(entry), _) => {
-            let record = entry_name(benchmark);
-            (
-                entry
-                    .dataset
-                    .ok_or_else(|| Refusal::missing(&record, "dataset"))?,
-                entry
-                    .version
-                    .ok_or_else(|| Refusal::missing(&record, "version"))?,
-            )
-        }
-        (None, (None, None)) => return Err(Refusal::NoTarget(benchmark.into()).into()),
-        (None, (dataset, version)) => (
-            dataset.ok_or_else(|| Refusal::missing(benchmark, "target_dataset"))?,
-            version.ok_or_else(|| Refusal::missing(benchmark, "target_dataset_version"))?,
-        ),
-    };
-    Ok(Graph {
-        dataset,
-        dataset_version,
-    })
+    Ok(graphs.into_iter().collect())
 }
 
 /// How a refusal names a benchmark's target entry, which has no id of its
@@ -959,23 +981,28 @@ fn turtle_one(
 
 /// The entries of `cqa:target_datasets` on the benchmark at `iri`, one per
 /// node.
-fn turtle_target_entries(store: &Store, iri: &str, benchmark: &str) -> Result<Vec<TargetEntry>> {
+fn turtle_target_entries(
+    store: &Store,
+    iri: &str,
+    benchmark: &str,
+) -> Result<Vec<Result<TargetEntry>>> {
     let name = entry_name(benchmark);
-    turtle_entries(
+    let entries = turtle_entries(
         store,
         &format!("VALUES ?s {{ <{iri}> }}"),
         "target_datasets",
         [("cqa:dataset", "dataset"), ("pav:version", "version")],
-    )?
-    .iter()
-    .map(|entry| match &entry.stray {
-        Some(stray) => Err(Refusal::NotATargetDataset(stray.clone()).into()),
-        None => Ok(TargetEntry {
-            dataset: entry.part(&name, "dataset")?,
-            version: entry.part(&name, "version")?,
-        }),
-    })
-    .collect()
+    )?;
+    Ok(entries
+        .iter()
+        .map(|entry| match &entry.stray {
+            Some(stray) => Err(Refusal::NotATargetDataset(stray.clone()).into()),
+            None => Ok(TargetEntry {
+                dataset: entry.part(&name, "dataset")?,
+                version: entry.part(&name, "version")?,
+            }),
+        })
+        .collect())
 }
 
 /// One entry of an inlined slot as the Turtle holds it. Nothing is refused
@@ -1479,6 +1506,7 @@ enum Slot {
 pub(crate) mod tests {
     use super::*;
     use crate::Error;
+    use crate::trace::tests::at;
 
     /// The committed benchmark fixture.
     pub(crate) fn wine_benchmark() -> String {
@@ -1508,8 +1536,13 @@ pub(crate) mod tests {
         assert_eq!(b.name.as_deref(), Some("Wine competency questions"));
         assert_eq!(b.target_schema, "https://w3id.org/wine-linkml/");
         assert_eq!(b.target_schema_version, "0.2.1");
-        assert_eq!(b.target_dataset, "worked-example");
-        assert_eq!(b.target_dataset_version, "0.2.1");
+        assert_eq!(
+            b.target_datasets,
+            BTreeSet::from([Graph {
+                dataset: "worked-example".into(),
+                dataset_version: "0.2.1".into(),
+            }])
+        );
         let ids: Vec<&str> = b.questions.iter().map(|q| q.id.as_str()).collect();
         assert_eq!(ids, ["cq-02", "cq-03", "cq-04", "cq-05", "cq-06", "cq-07"]);
     }
@@ -1694,20 +1727,40 @@ pub(crate) mod tests {
     #[test]
     fn a_cqa_0_2_target_names_the_graph() {
         let b = Benchmark::from_turtle(&benchmark_targeting(TARGET)).unwrap();
-        assert_eq!(b.target_graph(), crate::trace::tests::graph());
+        assert_eq!(
+            b.target_datasets,
+            BTreeSet::from([crate::trace::tests::graph()])
+        );
     }
 
     #[test]
-    fn a_benchmark_targeting_two_datasets_is_refused() {
+    fn a_benchmark_targets_every_dataset_it_lists() {
         let two =
-            format!("{TARGET}, [ a cqa:TargetDataset ; cqa:dataset \"e\" ; pav:version \"1\" ]");
+            format!("{TARGET}, [ a cqa:TargetDataset ; cqa:dataset \"e\" ; pav:version \"2\" ]");
+
+        let b = Benchmark::from_turtle(&benchmark_targeting(&two)).unwrap();
+
         assert_eq!(
-            turtle_refused(&benchmark_targeting(&two)),
-            Refusal::SeveralTargetDatasets {
-                benchmark: "b".into(),
-                count: 2,
-            }
+            b.target_datasets,
+            BTreeSet::from([at("d", "1"), at("e", "2")])
         );
+    }
+
+    #[test]
+    fn a_benchmark_targeting_one_dataset_twice_is_refused() {
+        // At two versions, which no one graph could hold; the same dataset
+        // and version twice is two Turtle entries, and refused alike.
+        for version in ["2", "1"] {
+            let two = format!("{TARGET}, [ cqa:dataset \"d\" ; pav:version \"{version}\" ]");
+            assert_eq!(
+                turtle_refused(&benchmark_targeting(&two)),
+                Refusal::RepeatedTargetDataset {
+                    benchmark: "b".into(),
+                    dataset: "d".into(),
+                },
+                "{version}"
+            );
+        }
     }
 
     #[test]
@@ -1755,7 +1808,10 @@ pub(crate) mod tests {
     fn a_target_dataset_node_reads_without_its_type() {
         let untyped = "[ cqa:dataset \"d\" ; pav:version \"1\" ]";
         let b = Benchmark::from_turtle(&benchmark_targeting(untyped)).unwrap();
-        assert_eq!(b.target_graph(), crate::trace::tests::graph());
+        assert_eq!(
+            b.target_datasets,
+            BTreeSet::from([crate::trace::tests::graph()])
+        );
     }
 
     #[test]
@@ -2156,7 +2212,10 @@ competency_question_answers:
     #[test]
     fn a_cqa_0_2_yaml_target_names_the_graph() {
         let b = from_yaml_targeting(YAML_TARGET).unwrap();
-        assert_eq!(b.target_graph(), crate::trace::tests::graph());
+        assert_eq!(
+            b.target_datasets,
+            BTreeSet::from([crate::trace::tests::graph()])
+        );
     }
 
     #[test]
@@ -2187,13 +2246,57 @@ competency_question_answers:
     }
 
     #[test]
-    fn a_cqa_0_2_yaml_benchmark_targeting_two_datasets_is_refused() {
-        let two = format!("{YAML_TARGET}  - dataset: e\n    version: '1'\n");
+    fn a_cqa_0_2_yaml_benchmark_targets_every_dataset_it_lists() {
+        let two = format!("{YAML_TARGET}  - dataset: e\n    version: '2'\n");
+
+        let b = from_yaml_targeting(&two).unwrap();
+
         assert_eq!(
-            refusal(from_yaml_targeting(&two)),
-            Refusal::SeveralTargetDatasets {
-                benchmark: "b".into(),
-                count: 2,
+            b.target_datasets,
+            BTreeSet::from([at("d", "1"), at("e", "2")])
+        );
+    }
+
+    #[test]
+    fn a_yaml_benchmark_targeting_one_dataset_twice_is_refused() {
+        // With another dataset between the two, which YAML keeps in order.
+        for between in ["", "  - dataset: e\n    version: '1'\n"] {
+            let twice = format!("{YAML_TARGET}{between}  - dataset: d\n    version: '2'\n");
+            assert_eq!(
+                refusal(from_yaml_targeting(&twice)),
+                Refusal::RepeatedTargetDataset {
+                    benchmark: "b".into(),
+                    dataset: "d".into(),
+                },
+                "{between:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn two_faulty_target_entries_are_refused_alike_by_both_readers() {
+        // One with two versions, one with no dataset: the readers meet
+        // them in different orders.
+        let yaml = format!(
+            "{}  - version: '1'\n",
+            YAML_TARGET.replace("version: '1'", "version: ['1', '2']")
+        );
+        let ttl = format!(
+            "{}, [ pav:version \"1\" ]",
+            TARGET.replace("pav:version \"1\"", "pav:version \"1\", \"2\"")
+        );
+
+        let read = read_both(
+            &yaml_key(&TWO, &[]).replacen(YAML_TARGET, &yaml, 1),
+            &turtle_key(&TWO, &[]).replacen(TARGET, &ttl, 1),
+            "two faulty targets",
+        );
+
+        assert_eq!(
+            refusal(read),
+            Refusal::MoreThanOne {
+                record: "b's target dataset".into(),
+                slot: "version",
             }
         );
     }

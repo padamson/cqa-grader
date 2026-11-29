@@ -56,7 +56,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::benchmark::{AnswerKind, Benchmark, Limits, Order, Question};
-use crate::trace::{Attempt, Graph, System, Trace, write_json};
+use crate::trace::{Attempt, Graph, System, TRACE_FORMAT, Trace, named, write_json};
 use crate::{Error, Result};
 
 /// What a check claims about an attempt, true when the check passes.
@@ -369,9 +369,9 @@ pub struct Summary {
 pub struct Report {
     /// The benchmark's `cqa:id`.
     pub benchmark: String,
-    /// The graph the graded attempts were made over, as the trace names
-    /// it. Grading has checked it is the benchmark's target.
-    pub graph: Graph,
+    /// The graphs the graded attempts were made over, as the trace names
+    /// them. Grading has checked they are the benchmark's targets.
+    pub graphs: BTreeSet<Graph>,
     /// The system that was graded.
     pub system: System,
     /// The ways of failing the grade let through.
@@ -409,12 +409,15 @@ impl Report {
             .map(|v| format!(" {v}"))
             .unwrap_or_default();
         out.push_str(&format!(
-            "{}: grading {}{} over {} {}, requiring {}\n",
+            "{}: grading {}{} over {}, requiring {}\n",
             self.benchmark,
             self.system.name,
             version,
-            self.graph.dataset,
-            self.graph.dataset_version,
+            self.graphs
+                .iter()
+                .map(|g| format!("{} {}", g.dataset, g.dataset_version))
+                .collect::<Vec<_>>()
+                .join(", "),
             self.allowed.describe()
         ));
         let width = self
@@ -469,6 +472,58 @@ impl Report {
     }
 }
 
+/// One way the graphs a trace was run over miss a benchmark's targets.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum OffTarget {
+    /// A target the trace was run over at another version.
+    Version { ran: Graph, target: Graph },
+    /// A target the trace was not run over.
+    Missing(Graph),
+    /// A dataset the trace was run over that the benchmark does not target.
+    Untargeted(Graph),
+}
+
+impl std::fmt::Display for OffTarget {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            OffTarget::Version { ran, target } => write!(
+                f,
+                "trace was run over dataset {ran}, the benchmark targets {target}"
+            ),
+            OffTarget::Missing(target) => write!(
+                f,
+                "the benchmark targets dataset {target}, and the trace was not run over it"
+            ),
+            OffTarget::Untargeted(ran) => write!(
+                f,
+                "trace was run over dataset {ran}, which the benchmark does not target"
+            ),
+        }
+    }
+}
+
+/// Every way the graphs a trace was run over miss the datasets a benchmark
+/// targets: none when they are those datasets, each at its release.
+fn off_target(ran: &BTreeSet<Graph>, targets: &BTreeSet<Graph>) -> Vec<OffTarget> {
+    let mut off = Vec::new();
+    for target in targets {
+        match ran.iter().find(|g| g.dataset == target.dataset) {
+            Some(g) if g.matches(target) => {}
+            Some(g) => off.push(OffTarget::Version {
+                ran: g.clone(),
+                target: target.clone(),
+            }),
+            None => off.push(OffTarget::Missing(target.clone())),
+        }
+    }
+    for g in ran {
+        if !targets.iter().any(|t| t.dataset == g.dataset) {
+            off.push(OffTarget::Untargeted(g.clone()));
+        }
+    }
+    off
+}
+
 fn kinds_label(kinds: &[AnswerKind]) -> String {
     kinds
         .iter()
@@ -481,21 +536,32 @@ fn kinds_label(kinds: &[AnswerKind]) -> String {
 /// allows besides a passed question.
 ///
 /// Fails with [`Error::Trace`] when the trace fails [`Trace::check`],
-/// names a different benchmark, or was run over a dataset or version other
-/// than the benchmark's target. Each is a usage error, not a failed grade.
+/// names a different benchmark, or was not run over exactly the datasets
+/// the benchmark targets, each at its version, and with
+/// [`Error::Benchmark`] when the benchmark targets no dataset, or one
+/// twice. Each is a usage error, not a failed grade.
 pub fn grade(benchmark: &Benchmark, trace: &Trace, allowed: Allowed) -> Result<Report> {
     trace.check()?;
+    benchmark.check_targets()?;
     if trace.benchmark != benchmark.id {
         return Err(Error::Trace(format!(
             "trace is for benchmark {:?}, grading against {:?}",
             trace.benchmark, benchmark.id
         )));
     }
-    let (ran, target) = (&trace.graph, benchmark.target_graph());
-    if !ran.matches(&target) {
+    if trace.names_one_graph() && benchmark.target_datasets.len() > 1 {
         return Err(Error::Trace(format!(
-            "trace was run over dataset {ran}, the benchmark targets {target}"
+            "trace_format {:?} names one graph, and the benchmark targets {} datasets ({}); \
+             a trace over them is trace_format {TRACE_FORMAT:?}, which names each in `graphs`",
+            trace.trace_format,
+            benchmark.target_datasets.len(),
+            named(&benchmark.target_datasets)
         )));
+    }
+    let off = off_target(&trace.graphs, &benchmark.target_datasets);
+    if !off.is_empty() {
+        let off: Vec<String> = off.iter().map(OffTarget::to_string).collect();
+        return Err(Error::Trace(off.join("; ")));
     }
 
     let attempts: BTreeMap<&str, &Attempt> = trace
@@ -529,7 +595,7 @@ pub fn grade(benchmark: &Benchmark, trace: &Trace, allowed: Allowed) -> Result<R
     };
     Ok(Report {
         benchmark: benchmark.id.clone(),
-        graph: trace.graph.clone(),
+        graphs: trace.graphs.clone(),
         system: trace.system.clone(),
         passed: results.iter().all(|r| !r.rejected),
         allowed,
@@ -783,6 +849,8 @@ fn order_check(order: &Order, sequence: Option<&[String]>) -> Check {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::benchmark::Refusal;
+    use crate::trace::tests::at;
 
     fn wine() -> Benchmark {
         Benchmark::from_turtle(&crate::benchmark::tests::wine_benchmark()).unwrap()
@@ -836,7 +904,11 @@ mod tests {
     }
 
     fn trace_with(benchmark: &Benchmark, attempts: Vec<Attempt>) -> Trace {
-        let mut t = Trace::new(benchmark.id.clone(), benchmark.target_graph(), system());
+        let mut t = Trace::new(
+            benchmark.id.clone(),
+            benchmark.target_datasets.clone(),
+            system(),
+        );
         t.attempts = attempts;
         t
     }
@@ -1094,7 +1166,7 @@ mod tests {
         // is a different set of records. The message names both graphs, so
         // the reader sees what the trace said as well as what was wanted.
         let b = wine();
-        let target = b.target_graph();
+        let target = wine_target(&b);
         let moved_dataset = Graph {
             dataset: "other".into(),
             ..target.clone()
@@ -1105,7 +1177,7 @@ mod tests {
         };
         for (moved, value) in [(moved_dataset, "other"), (moved_version, "0.0.1")] {
             let mut t = trace_with(&b, Vec::new());
-            t.graph = moved;
+            t.graphs = [moved].into();
             match grade(&b, &t, Allowed::default()) {
                 Err(Error::Trace(m)) => assert!(
                     [value, &target.dataset, &target.dataset_version]
@@ -1222,15 +1294,20 @@ mod tests {
         // A graph on `main` says `0.2.1-dev` while the key pins `0.2.1`,
         // and the other way round; either is the same release.
         let b = wine();
-        let pinned = b.target_dataset_version.clone();
+        let target = wine_target(&b);
+        let pinned = target.dataset_version.clone();
+        let dev_graph = Graph {
+            dataset_version: format!("{pinned}-dev"),
+            ..target
+        };
         let mut t = trace_with(&b, Vec::new());
-        t.graph.dataset_version = format!("{pinned}-dev");
+        t.graphs = [dev_graph.clone()].into();
         assert!(
             grade(&b, &t, Allowed::default()).is_ok(),
             "trace {pinned}-dev, key {pinned}"
         );
         let mut dev = b.clone();
-        dev.target_dataset_version = format!("{pinned}-dev");
+        dev.target_datasets = [dev_graph].into();
         let t = trace_with(&b, Vec::new());
         assert!(
             grade(&dev, &t, Allowed::default()).is_ok(),
@@ -1238,15 +1315,176 @@ mod tests {
         );
     }
 
+    /// Wine's one target dataset.
+    fn wine_target(b: &Benchmark) -> Graph {
+        let [target] = b.target_datasets.iter().collect::<Vec<_>>()[..] else {
+            panic!("wine targets one dataset: {:?}", b.target_datasets);
+        };
+        target.clone()
+    }
+
+    /// Dataset `name` at wine's target version.
+    fn beside_wine(b: &Benchmark, name: &str) -> Graph {
+        Graph {
+            dataset: name.into(),
+            ..wine_target(b)
+        }
+    }
+
+    /// Wine's benchmark, made to target a second dataset, `catalog`.
+    fn wine_and_catalog() -> Benchmark {
+        let mut b = wine();
+        b.target_datasets.insert(beside_wine(&b, "catalog"));
+        b
+    }
+
     #[test]
-    fn text_rendering_names_the_graph() {
+    fn a_trace_over_every_target_is_graded() {
+        let b = wine_and_catalog();
+        let t = trace_with(&b, Vec::new());
+
+        assert!(grade(&b, &t, Allowed::default()).is_ok(), "{:?}", t.graphs);
+    }
+
+    #[test]
+    fn a_trace_short_of_a_target_is_an_error_naming_it() {
+        let b = wine_and_catalog();
+        let mut t = trace_with(&b, Vec::new());
+        t.graphs.retain(|g| g.dataset != "catalog");
+
+        match grade(&b, &t, Allowed::default()) {
+            Err(Error::Trace(m)) => assert!(m.contains("\"catalog\""), "{m}"),
+            other => panic!("expected Error::Trace, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_trace_over_a_dataset_the_benchmark_does_not_target_is_an_error_naming_it() {
         let b = wine();
+        let mut t = trace_with(&b, Vec::new());
+        t.graphs.insert(beside_wine(&b, "stray"));
+
+        match grade(&b, &t, Allowed::default()) {
+            Err(Error::Trace(m)) => assert!(m.contains("\"stray\""), "{m}"),
+            other => panic!("expected Error::Trace, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_older_trace_against_several_targets_is_told_to_name_them_in_graphs() {
+        // Its format names one graph, so no edit to its `graph` could pass.
+        let b = wine_and_catalog();
+        let mut t = trace_with(&b, Vec::new());
+        t.trace_format = "0.2".into();
+        t.graphs.retain(|g| g.dataset != "catalog");
+
+        match grade(&b, &t, Allowed::default()) {
+            Err(Error::Trace(m)) => assert!(
+                m.contains("\"0.2\"") && m.contains("\"0.3\"") && m.contains("`graphs`"),
+                "{m}"
+            ),
+            other => panic!("expected Error::Trace, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_older_trace_over_a_benchmarks_one_target_is_graded() {
+        let b = wine();
+        for format in ["0.1", "0.2"] {
+            let mut t = trace_with(&b, Vec::new());
+            t.trace_format = format.into();
+
+            let graded = grade(&b, &t, Allowed::default());
+
+            assert!(graded.is_ok(), "{format}: {:?}", graded.err());
+        }
+    }
+
+    #[test]
+    fn a_benchmark_built_targeting_one_dataset_twice_is_refused_as_its_own_fault() {
+        // The readers refuse one; a benchmark built in code skips them.
+        let mut b = wine();
+        let t = trace_with(&b, Vec::new());
+        let target = wine_target(&b);
+        b.target_datasets.insert(Graph {
+            dataset_version: "9.9.9".into(),
+            ..target.clone()
+        });
+
+        match grade(&b, &t, Allowed::default()) {
+            Err(Error::Benchmark(r)) => assert_eq!(
+                r,
+                Refusal::RepeatedTargetDataset {
+                    benchmark: b.id.clone(),
+                    dataset: target.dataset
+                }
+            ),
+            other => panic!("expected Error::Benchmark, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_benchmark_built_with_no_target_is_refused_as_its_own_fault() {
+        let mut b = wine();
+        let t = trace_with(&b, Vec::new());
+        b.target_datasets.clear();
+
+        match grade(&b, &t, Allowed::default()) {
+            Err(Error::Benchmark(r)) => assert_eq!(r, Refusal::NoTarget(b.id.clone())),
+            other => panic!("expected Error::Benchmark, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn text_rendering_names_every_graph_at_its_version() {
+        let b = wine_and_catalog();
         let report = graded(&b, Vec::new());
+
         let text = report.to_text();
+
         let header = text.lines().next().unwrap();
+        let version = wine_target(&wine()).dataset_version;
+        let named = [
+            format!("catalog {version}"),
+            format!("worked-example {version}"),
+        ];
         assert!(
-            header.contains(&b.target_dataset) && header.contains(&b.target_dataset_version),
+            named.iter().all(|g| header.contains(g.as_str())),
             "{header}"
+        );
+    }
+
+    /// The graphs `pairs` names, each a `(dataset, version)`.
+    fn graphs(pairs: &[(&str, &str)]) -> BTreeSet<Graph> {
+        pairs.iter().map(|(d, v)| at(d, v)).collect()
+    }
+
+    #[test]
+    fn exactly_the_targets_are_on_target_a_pre_release_as_its_release() {
+        let targets = graphs(&[("d", "1.0.0"), ("e", "2.0.0")]);
+
+        let off = off_target(&graphs(&[("d", "1.0.0-dev"), ("e", "2.0.0")]), &targets);
+
+        assert_eq!(off, []);
+    }
+
+    #[test]
+    fn each_way_a_trace_misses_its_targets_is_named() {
+        let targets = graphs(&[("d", "1"), ("e", "1")]);
+        let ran = graphs(&[("d", "2"), ("f", "1")]);
+
+        let off = off_target(&ran, &targets);
+
+        assert_eq!(
+            off,
+            [
+                OffTarget::Version {
+                    ran: at("d", "2"),
+                    target: at("d", "1"),
+                },
+                OffTarget::Missing(at("e", "1")),
+                OffTarget::Untargeted(at("f", "1")),
+            ]
         );
     }
 

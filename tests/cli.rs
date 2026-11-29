@@ -28,10 +28,26 @@ fn wine_benchmark() -> &'static Benchmark {
     &WINE
 }
 
+/// A system named `name`, with no version or notes.
+fn system(name: &str) -> System {
+    System {
+        name: name.into(),
+        version: None,
+        notes: None,
+    }
+}
+
+/// Wine's one target dataset.
+fn wine_target() -> Graph {
+    let targets = &wine_benchmark().target_datasets;
+    assert_eq!(targets.len(), 1, "{targets:?}");
+    targets.first().unwrap().clone()
+}
+
 /// `--dataset` and `--dataset-version` naming wine's graph as its
 /// benchmark targets it, and as the graph's own dataset node states it.
 fn wine_graph_args() -> [String; 4] {
-    let target = wine_benchmark().target_graph();
+    let target = wine_target();
     [
         "--dataset".into(),
         target.dataset,
@@ -324,7 +340,7 @@ fn a_baseline_named_off_target_points_at_the_flags_and_keeps_its_trace() {
     let saved = dir.join("saved.json");
     let out = over_wine("grade", &[&unstated])
         .arg("--baseline")
-        .args(["--dataset", &wine_benchmark().target_graph().dataset])
+        .args(["--dataset", &wine_target().dataset])
         .args(["--dataset-version", "9.9.9"])
         .args(["--save-trace", saved.to_str().unwrap()])
         .output()
@@ -340,7 +356,7 @@ fn a_graph_stating_another_version_is_refused_and_keeps_its_trace() {
     // As above, but the graph named itself, so the error points at its
     // dataset node, even where flags that agree with it were typed too.
     let dir = tempdir();
-    let target = wine_benchmark().target_graph();
+    let target = wine_target();
     let elsewhere = wine_stating(&dir, Some((&target.dataset, "9.9.9")));
     let agreeing = ["--dataset", &target.dataset, "--dataset-version", "9.9.9"];
     for (case, flags) in [("no flags", &[][..]), ("agreeing flags", &agreeing)] {
@@ -416,8 +432,11 @@ fn a_flag_pinned_to_the_release_agrees_with_a_pre_release_graph() {
         dir.join("trace.json"),
     );
     assert_eq!(
-        Trace::from_path(&trace).unwrap().graph.dataset_version,
-        "0.2.1-dev"
+        Trace::from_path(&trace).unwrap().graphs,
+        BTreeSet::from([Graph {
+            dataset: "worked-example".into(),
+            dataset_version: "0.2.1-dev".into(),
+        }])
     );
 }
 
@@ -557,12 +576,8 @@ fn report_json(cmd: &mut Command) -> (Option<i32>, serde_json::Value) {
 /// wine's benchmark, and asserts absence on its negative.
 fn perfect_trace() -> Trace {
     let b = wine_benchmark();
-    let system = System {
-        name: "perfect".into(),
-        version: None,
-        notes: None,
-    };
-    let mut trace = Trace::new(b.id.clone(), b.target_graph(), system);
+    let system = system("perfect");
+    let mut trace = Trace::new(b.id.clone(), b.target_datasets.clone(), system);
     trace.attempts = b
         .questions
         .iter()
@@ -581,7 +596,7 @@ fn perfect_trace() -> Trace {
 #[test]
 fn a_failing_trace_exits_one() {
     let dir = tempdir();
-    let trace = empty_trace(&dir, "wine-benchmark", wine_benchmark().target_graph());
+    let trace = empty_trace(&dir, "wine-benchmark", wine_target());
     cli()
         .args(["grade", "--benchmark", &fixture("wine-benchmark.ttl")])
         .args(["--trace", trace.to_str().unwrap(), "--format", "json"])
@@ -593,7 +608,7 @@ fn a_failing_trace_exits_one() {
 #[test]
 fn a_trace_for_another_benchmark_is_a_usage_error() {
     let dir = tempdir();
-    let trace = empty_trace(&dir, "other", wine_benchmark().target_graph());
+    let trace = empty_trace(&dir, "other", wine_target());
     cli()
         .args(["grade", "--benchmark", &fixture("wine-benchmark.ttl")])
         .args(["--trace", trace.to_str().unwrap()])
@@ -608,7 +623,7 @@ fn a_trace_for_another_benchmark_is_a_usage_error() {
 fn a_trace_for_another_dataset_or_version_is_a_usage_error() {
     // Wine's anchors are written against one dataset at one version;
     // retrieval over any other says nothing about them.
-    let target = wine_benchmark().target_graph();
+    let target = wine_target();
     let elsewhere = Graph {
         dataset: "a-fork".into(),
         ..target.clone()
@@ -629,6 +644,95 @@ fn a_trace_for_another_dataset_or_version_is_a_usage_error() {
         assert_eq!(out.status.code(), Some(2), "{moved}: {stderr}");
         assert!(stderr.contains(&format!("{moved:?}")), "{moved}: {stderr}");
     }
+}
+
+/// A benchmark whose one question is anchored in two datasets, `acme` and
+/// `catalog`, both at `0.1.0`, as cqa 0.2 writes it in Turtle.
+fn two_dataset_benchmark(dir: &Path) -> PathBuf {
+    let path = dir.join("two.ttl");
+    std::fs::write(
+        &path,
+        "@prefix cqa: <https://w3id.org/cqa/> . @prefix pav: <http://purl.org/pav/> .
+         <https://example.org/two> a cqa:Benchmark ; cqa:id \"two\" ;
+           cqa:target_schema \"https://example.org/s/\" ; cqa:target_schema_version \"1\" ;
+           cqa:target_datasets [ cqa:dataset \"acme\" ; pav:version \"0.1.0\" ],
+                               [ cqa:dataset \"catalog\" ; pav:version \"0.1.0\" ] ;
+           cqa:competency_question_answers <https://example.org/two/q1> .
+         <https://example.org/two/q1> cqa:id \"q1\" ; cqa:question \"Which?\" ;
+           cqa:ground_truth \"That one.\" ;
+           cqa:answer_kind <https://w3id.org/cqa/AnswerKindEnum#lookup> ;
+           cqa:expected_anchors <https://example.org/acme/r1>, <https://example.org/catalog/r2> .",
+    )
+    .unwrap();
+    path
+}
+
+/// A trace for [`two_dataset_benchmark`] over `datasets`, each at `0.1.0`,
+/// that retrieves and cites both anchors.
+fn two_dataset_trace(dir: &Path, datasets: &[&str]) -> PathBuf {
+    let graphs = datasets
+        .iter()
+        .map(|d| Graph {
+            dataset: d.to_string(),
+            dataset_version: "0.1.0".into(),
+        })
+        .collect::<Vec<_>>();
+    let system = system("s");
+    let anchors = BTreeSet::from([
+        "https://example.org/acme/r1".to_string(),
+        "https://example.org/catalog/r2".to_string(),
+    ]);
+    let mut trace = Trace::new("two", graphs, system);
+    trace.attempts = vec![Attempt {
+        retrieved: anchors.clone(),
+        cited: anchors,
+        ..Attempt::empty("q1")
+    }];
+    let path = dir.join("two.json");
+    trace.write(&path).unwrap();
+    path
+}
+
+#[test]
+fn a_trace_over_every_target_dataset_is_graded() {
+    let dir = tempdir();
+    let benchmark = two_dataset_benchmark(&dir);
+    let trace = two_dataset_trace(&dir, &["acme", "catalog"]);
+
+    let (code, json) = report_json(
+        cli()
+            .args(["grade", "--benchmark", benchmark.to_str().unwrap()])
+            .args(["--trace", trace.to_str().unwrap()]),
+    );
+
+    assert_eq!(
+        (code, &json["graphs"]),
+        (
+            Some(0),
+            &serde_json::json!([
+                {"dataset": "acme", "dataset_version": "0.1.0"},
+                {"dataset": "catalog", "dataset_version": "0.1.0"}
+            ])
+        ),
+        "{json}"
+    );
+}
+
+#[test]
+fn a_trace_missing_a_target_dataset_is_a_usage_error() {
+    let dir = tempdir();
+    let benchmark = two_dataset_benchmark(&dir);
+    let trace = two_dataset_trace(&dir, &["acme"]);
+
+    let out = cli()
+        .args(["grade", "--benchmark", benchmark.to_str().unwrap()])
+        .args(["--trace", trace.to_str().unwrap()])
+        .output()
+        .unwrap();
+
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{stderr}");
+    assert!(stderr.contains("\"catalog\""), "{stderr}");
 }
 
 #[test]
@@ -670,8 +774,8 @@ fn the_baseline_records_the_graph_it_ran_over() {
         let json: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(trace).unwrap()).unwrap();
         assert_eq!(
-            json["graph"],
-            serde_json::json!({"dataset": "a-fork", "dataset_version": "9.9.9"}),
+            json["graphs"],
+            serde_json::json!([{"dataset": "a-fork", "dataset_version": "9.9.9"}]),
             "{case}"
         );
     }
@@ -680,13 +784,9 @@ fn the_baseline_records_the_graph_it_ran_over() {
 /// Write a trace for `benchmark` over `graph` with no attempts, and
 /// return its path.
 fn empty_trace(dir: &Path, benchmark: &str, graph: Graph) -> PathBuf {
-    let system = System {
-        name: "nothing".into(),
-        version: None,
-        notes: None,
-    };
+    let system = system("nothing");
     let path = dir.join("trace.json");
-    Trace::new(benchmark, graph, system).write(&path).unwrap();
+    Trace::new(benchmark, [graph], system).write(&path).unwrap();
     path
 }
 

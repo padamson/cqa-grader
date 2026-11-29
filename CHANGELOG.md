@@ -19,11 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `--benchmark B.yaml --cqa-schema S`. Without `--cqa-schema` they read
   Turtle, and they refuse a `.yaml` or `.yml` benchmark given without it.
 - Both readers take a benchmark written for cqa 0.2 as well as one written
-  for 0.1. The target is the one entry of `target_datasets` (a
-  `TargetDataset` with `dataset` and `version`) or the 0.1 pair
-  `target_dataset` and `target_dataset_version`. A benchmark that lists
-  more than one target dataset is refused, as is one that names its
-  target both ways. The closed-world kind reads as `closed_world_negative`
+  for 0.1. The targets (`Benchmark::target_datasets`) are the entries of
+  `target_datasets` (each a `TargetDataset` with `dataset` and `version`)
+  or the 0.1 pair `target_dataset` and `target_dataset_version`. A
+  benchmark that lists one dataset twice is refused, as is one that names
+  its targets both ways. The closed-world kind reads as `closed_world_negative`
   or as 0.1's `closed-world-negative`: from the YAML, whichever the schema
   it is read against permits, and from the Turtle, either. Reports spell
   it `closed_world_negative`, in text and in JSON.
@@ -70,6 +70,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   the baseline's included, are written as 0.2 with no sequence. A 0.1
   trace still reads, and one carrying a `sequence` is refused, as is a
   sequence that lists a record twice.
+- Trace format 0.3: `graphs` lists every dataset the attempts were made
+  over, where 0.1 and 0.2 name one as `graph`. New traces are written as
+  0.3, and a 0.1 or 0.2 trace still reads and writes back out in its own
+  format. A trace that names a dataset twice, names no graph, or names its
+  graphs in another format's field is refused, and a `Trace` that fails
+  `Trace::check` does not serialize.
 - `grade`: checks named for what they claim (`CheckName`):
   `question-attempted`, `anchors-reached`, `citations-grounded` and
   `absence-warranted` on every attempt, `citations-made` where the key
@@ -92,16 +98,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - `baseline --graph` can repeat, for a graph published as several files.
   Every file loads into one store (`Baseline::from_paths`), and a file that
   fails to read or parse is named in the error.
-- A trace names the graph it was run over (`graph`: `dataset` and
-  `dataset_version`), and grading refuses one whose graph is not the
-  benchmark's `target_dataset` at its `target_dataset_version`, with exit
-  code 2. A pre-release grades as its release: `0.2.1-dev` matches a key
-  pinned to `0.2.1`, and the other way round. `baseline` reads the two from
-  the graph's `dcat:Dataset` node (`Baseline::stated_graph`), as panschema
-  writes it, never copying the benchmark's, so a benchmark's CI passes only
-  `--graph`. Files that name more than one dataset are refused. For a graph
-  with no node, `--dataset` and `--dataset-version` name it; beside a node
-  they must agree with it, or the baseline exits 2.
+- A trace names the graphs it was run over (`dataset` and
+  `dataset_version` for each), and grading refuses one whose graphs are
+  not exactly the benchmark's targets, each at its version, with exit
+  code 2: a target at another version or missing, or a dataset the
+  benchmark does not target. A 0.1 or 0.2 trace, which names one graph, is
+  told to use 0.3 where the benchmark targets several datasets. The report
+  names them as `graphs`, and the text report's header lists each dataset
+  at its version. A pre-release grades as its release: `0.2.1-dev` matches
+  a key pinned to `0.2.1`, and the other way round. `baseline` reads the
+  two from the graph's `dcat:Dataset` node (`Baseline::stated_graph`), as
+  panschema writes it, never copying the benchmark's, so a benchmark's CI
+  passes only `--graph`. Files that name more than one dataset are refused,
+  so the baseline does not yet run for a benchmark that targets several.
+  For a graph with no node, `--dataset` and `--dataset-version` name it;
+  beside a node they must agree with it, or the baseline exits 2.
 - Each question ends `passed`, `unanswered`, `over-limit`, `wrong`, or
   `unattempted` (`Outcome`), and the summary counts them; the outcome
   replaces the report's per-question `passed` flag and its `failed` count.

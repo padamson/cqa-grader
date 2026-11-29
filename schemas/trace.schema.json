@@ -16,26 +16,77 @@
       "type": "string"
     },
     "graph": {
-      "description": "The graph the attempts were made over. Grading refuses a trace whose\ngraph is not the benchmark's target, since anchors written against\none version of a dataset say nothing about retrieval over another.",
-      "$ref": "#/$defs/Graph"
+      "description": "The graph the attempts were made over, in formats `0.1` and `0.2`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Graph"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "graphs": {
+      "description": "The graphs the attempts were made over, one per dataset, in format\n`0.3`. Grading refuses a trace whose graphs are not the benchmark's\ntargets, since anchors written against one version of a dataset say\nnothing about retrieval over another.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/Graph"
+      }
     },
     "system": {
       "description": "The system under test.",
       "$ref": "#/$defs/System"
     },
     "trace_format": {
-      "description": "The trace format version: `0.2`, or `0.1`, which has no `sequence`.",
+      "description": "The trace format version: `0.3`, or `0.2` or `0.1`, which name their\ngraph in `graph`, and of which `0.1` has no `sequence`.",
       "type": "string"
     }
   },
   "additionalProperties": false,
+  "else": {
+    "properties": {
+      "graph": {
+        "type": "object"
+      },
+      "graphs": {
+        "type": "null"
+      }
+    },
+    "required": [
+      "graph"
+    ]
+  },
+  "if": {
+    "properties": {
+      "trace_format": {
+        "const": "0.3"
+      }
+    }
+  },
   "required": [
     "trace_format",
     "benchmark",
-    "graph",
     "system",
     "attempts"
   ],
+  "then": {
+    "properties": {
+      "graph": {
+        "type": "null"
+      },
+      "graphs": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true
+      }
+    },
+    "required": [
+      "graphs"
+    ]
+  },
   "$defs": {
     "Attempt": {
       "description": "What a system did with one question.",
@@ -93,11 +144,11 @@
       ]
     },
     "Graph": {
-      "description": "The graph a system ran over, named the way a benchmark names its target.",
+      "description": "A dataset a system ran over, named the way a benchmark names its targets.",
       "type": "object",
       "properties": {
         "dataset": {
-          "description": "The dataset, as the benchmark's target names it: the `cqa:dataset`\nof its one `cqa:target_datasets` entry, or cqa 0.1's\n`cqa:target_dataset` (for wine, `worked-example`).",
+          "description": "The dataset, as the benchmark's target names it: the `cqa:dataset`\nof a `cqa:target_datasets` entry, or cqa 0.1's\n`cqa:target_dataset` (for wine, `worked-example`).",
           "type": "string"
         },
         "dataset_version": {

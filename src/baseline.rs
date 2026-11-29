@@ -171,14 +171,19 @@ impl Baseline {
 
     /// Run every question in a benchmark and collect the attempts into a trace.
     ///
-    /// `graph` names the graph this baseline was loaded from; the trace
-    /// records it as given. Only each question's `id` and `question` text
+    /// `graphs` names the datasets this baseline was loaded from; the trace
+    /// records them as given. Only each question's `id` and `question` text
     /// are read from the benchmark. The key (anchors, citations, kinds) and
     /// the benchmark's own target are never consulted.
-    pub fn run(&self, benchmark: &Benchmark, graph: Graph, hops: usize) -> Result<Trace> {
+    pub fn run(
+        &self,
+        benchmark: &Benchmark,
+        graphs: BTreeSet<Graph>,
+        hops: usize,
+    ) -> Result<Trace> {
         let mut trace = Trace::new(
             benchmark.id.clone(),
-            graph,
+            graphs,
             System {
                 name: "cqa-grader baseline".into(),
                 version: Some(env!("CARGO_PKG_VERSION").into()),

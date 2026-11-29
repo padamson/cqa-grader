@@ -121,7 +121,8 @@ and at what version, as the files state it: panschema writes a blank
 `dcat:Dataset` node into each graph it publishes, with the dataset's name
 (`dcterms:identifier`) and version (`dcat:version`). Grading checks the two
 against the benchmark's target. Files that name more than one dataset are
-refused.
+refused, so a benchmark that targets several datasets is graded from a
+trace, and not yet from the baseline.
 
 For a graph with no such node (one from panschema's 0.4.0 release, or from
 another producer), `--dataset` and `--dataset-version` name what the files
@@ -151,9 +152,9 @@ cqa-grader trace-schema
 
 ```json
 {
-  "trace_format": "0.2",
+  "trace_format": "0.3",
   "benchmark": "wine-benchmark",
-  "graph": { "dataset": "worked-example", "dataset_version": "0.2.1" },
+  "graphs": [{ "dataset": "worked-example", "dataset_version": "0.2.1" }],
   "system": { "name": "my-retriever", "version": "0.3.0" },
   "attempts": [
     {
@@ -169,15 +170,16 @@ cqa-grader trace-schema
 }
 ```
 
-`graph` names the dataset and version the system ran over, the way the
-benchmark names its target: the `dataset` and `version` of its one
-`target_datasets` entry (cqa 0.2), or its `target_dataset` and
-`target_dataset_version` (cqa 0.1). A benchmark that targets more than one
-dataset is refused.
-Grading refuses a trace whose `graph` differs (exit code 2), since anchors
+`graphs` names each dataset the system ran over, with its version, the way
+the benchmark names its targets: the `dataset` and `version` of each
+`target_datasets` entry (cqa 0.2), or its one `target_dataset` and
+`target_dataset_version` (cqa 0.1). Grading refuses a trace whose `graphs`
+are not exactly the benchmark's targets (exit code 2): a target at another
+version, a target missing, or a dataset the benchmark does not target. Anchors
 written against one version of a dataset say nothing about retrieval over
-another. A pre-release counts as its release, so a graph built on `main` as
-`0.2.1-dev` grades against a key pinned to `0.2.1`. `question` is the
+another, and a question anchored in a missing dataset would fail for the
+input, not the system. A pre-release counts as its release, so a graph built
+on `main` as `0.2.1-dev` grades against a key pinned to `0.2.1`. `question` is the
 benchmark's `cqa:id` for the question. `retrieved` and `cited` are IRIs into
 the target graph, exactly as the benchmark writes its anchors.
 `asserts_absence` is how a system says "none on record", which is what a
@@ -185,8 +187,10 @@ closed-world negative is graded on. `answer` (optional) is the prose answer,
 unread by this tier. `sequence` (optional) lists the records the answer
 gives, in the order it gives them, with no record twice. A question the
 key orders is graded on it; on any other question it is only checked for
-grounding (below). It is new in format 0.2; the grader still reads a 0.1 trace,
-and refuses one that carries a `sequence`. The schema is in
+grounding (below). `sequence` is new in format 0.2, and `graphs` in 0.3,
+where formats 0.1 and 0.2 name their one graph as `graph`. The grader still
+reads a 0.1 or 0.2 trace, and refuses a 0.1 trace that carries a `sequence`.
+The schema is in
 [schemas/trace.schema.json](schemas/trace.schema.json).
 
 ### The checks
