@@ -52,7 +52,9 @@ pub enum Error {
     /// source, so a printed chain gives it once.
     #[error("benchmark: {0}")]
     Benchmark(Refusal),
-    /// The graph parsed as RDF but does not state one dataset it holds.
+    /// The graph parsed as RDF, but what it states about the datasets it
+    /// holds cannot be read: a `dcat:Dataset` node without one name and
+    /// one version, or one dataset at two versions.
     #[error("graph: {0}")]
     Graph(String),
     /// The trace does not fit the benchmark it is graded against.

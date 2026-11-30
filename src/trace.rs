@@ -103,20 +103,20 @@ pub(crate) fn repeated_dataset<'a>(
         .map(|w| w[0])
 }
 
-/// What is wrong with graphs that name one dataset twice, `sorted` being
-/// the graphs in their order.
-fn named_twice(sorted: &[&Graph]) -> Option<String> {
+/// The first dataset named twice among `sorted`, graphs in their order,
+/// with every graph naming it as errors name them.
+pub(crate) fn named_twice<'a>(
+    sorted: impl IntoIterator<Item = &'a Graph>,
+) -> Option<(&'a str, String)> {
+    let sorted: Vec<&Graph> = sorted.into_iter().collect();
     let twice = repeated_dataset(sorted.iter().copied())?;
-    Some(format!(
-        "the trace names dataset {:?} twice: {}",
-        twice.dataset,
-        named(
-            sorted
-                .iter()
-                .copied()
-                .filter(|g| g.dataset == twice.dataset)
-        )
-    ))
+    let graphs = named(sorted.into_iter().filter(|g| g.dataset == twice.dataset));
+    Some((&twice.dataset, graphs))
+}
+
+/// A trace's fault when it names `dataset` twice, as `graphs`.
+fn trace_names_twice((dataset, graphs): (&str, String)) -> String {
+    format!("the trace names dataset {dataset:?} twice: {graphs}")
 }
 
 /// Graphs as errors name them, joined by commas.
@@ -246,8 +246,8 @@ impl TryFrom<TraceJson> for Trace {
             (true, None, Some(mut graphs)) => {
                 // Read as a list, since a set would drop a graph named twice.
                 graphs.sort();
-                if let Some(twice) = named_twice(&graphs.iter().collect::<Vec<_>>()) {
-                    return Err(twice);
+                if let Some(twice) = named_twice(&graphs) {
+                    return Err(trace_names_twice(twice));
                 }
                 graphs.into_iter().collect()
             }
@@ -402,8 +402,8 @@ impl Trace {
                 named(&self.graphs)
             )));
         }
-        match named_twice(&self.graphs.iter().collect::<Vec<_>>()) {
-            Some(twice) => Err(Error::Trace(twice)),
+        match named_twice(&self.graphs) {
+            Some(twice) => Err(Error::Trace(trace_names_twice(twice))),
             None => Ok(()),
         }
     }

@@ -453,14 +453,14 @@ fn a_graph_that_states_no_dataset_needs_the_flags() {
 }
 
 #[test]
-fn graphs_naming_different_datasets_are_refused() {
+fn graphs_naming_one_dataset_at_two_versions_are_refused() {
     let dir = tempdir();
-    let here = wine_stating(&dir.join("here"), Some(("held-here", "1.0.0")));
-    let there = wine_stating(&dir.join("there"), Some(("held-there", "1.0.0")));
-    let out = over_wine("baseline", &[&here, &there]).output().unwrap();
+    let older = wine_stating(&dir.join("older"), Some(("held-here", "1.0.0")));
+    let newer = wine_stating(&dir.join("newer"), Some(("held-here", "2.0.0")));
+    let out = over_wine("baseline", &[&older, &newer]).output().unwrap();
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(2), "{stderr}");
-    for named in ["held-here", "held-there"] {
+    for named in ["held-here", "1.0.0", "2.0.0"] {
         assert!(stderr.contains(named), "{named}: {stderr}");
     }
 }
@@ -658,7 +658,8 @@ fn two_dataset_benchmark(dir: &Path) -> PathBuf {
            cqa:target_datasets [ cqa:dataset \"acme\" ; pav:version \"0.1.0\" ],
                                [ cqa:dataset \"catalog\" ; pav:version \"0.1.0\" ] ;
            cqa:competency_question_answers <https://example.org/two/q1> .
-         <https://example.org/two/q1> cqa:id \"q1\" ; cqa:question \"Which?\" ;
+         <https://example.org/two/q1> cqa:id \"q1\" ;
+           cqa:question \"Which gateway runs on which provider?\" ;
            cqa:ground_truth \"That one.\" ;
            cqa:answer_kind <https://w3id.org/cqa/AnswerKindEnum#lookup> ;
            cqa:expected_anchors <https://example.org/acme/r1>, <https://example.org/catalog/r2> .",
@@ -714,6 +715,60 @@ fn a_trace_over_every_target_dataset_is_graded() {
                 {"dataset": "catalog", "dataset_version": "0.1.0"}
             ])
         ),
+        "{json}"
+    );
+}
+
+/// A graph file holding one record, `iri` labelled `label`, in a file
+/// that states it holds `dataset` at `0.1.0`, as panschema writes one file
+/// per dataset.
+fn dataset_file(dir: &Path, dataset: &str, iri: &str, label: &str) -> PathBuf {
+    let path = dir.join(format!("{dataset}.ttl"));
+    std::fs::write(
+        &path,
+        format!(
+            "@prefix owl: <http://www.w3.org/2002/07/owl#> .
+             @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+             @prefix dcat: <http://www.w3.org/ns/dcat#> .
+             @prefix dcterms: <http://purl.org/dc/terms/> .
+             <{iri}> a owl:NamedIndividual ; rdfs:label {label:?} .
+             [] a dcat:Dataset ; dcterms:identifier {dataset:?} ; dcat:version \"0.1.0\" ."
+        ),
+    )
+    .unwrap();
+    path
+}
+
+#[test]
+fn the_baseline_is_graded_over_every_target_dataset() {
+    let dir = tempdir();
+    let benchmark = two_dataset_benchmark(&dir);
+    let acme = dataset_file(&dir, "acme", "https://example.org/acme/r1", "Gateway");
+    let catalog = dataset_file(
+        &dir,
+        "catalog",
+        "https://example.org/catalog/r2",
+        "Provider",
+    );
+
+    // `report_json` refuses exit 2, so this is graded, passed or not;
+    // whether the baseline answers is the retrieval tests' claim.
+    let (_, json) = report_json(
+        cli()
+            .args(["grade", "--baseline", "--benchmark"])
+            .arg(&benchmark)
+            .arg("--graph")
+            .arg(&acme)
+            .arg("--graph")
+            .arg(&catalog),
+    );
+
+    assert_eq!(
+        json["graphs"],
+        serde_json::json!([
+            {"dataset": "acme", "dataset_version": "0.1.0"},
+            {"dataset": "catalog", "dataset_version": "0.1.0"}
+        ]),
         "{json}"
     );
 }

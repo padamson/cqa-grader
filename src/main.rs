@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -71,16 +72,16 @@ struct Key {
 #[derive(Args)]
 struct Retrieval {
     /// The target graph's published Turtle artifact (schema plus
-    /// instances). Repeat for a graph published as several files; they
-    /// load into one store. The dataset and version the files state they
-    /// hold are recorded in the trace, which grading refuses unless they
-    /// are the benchmark's target.
+    /// instances). Repeat for a graph published as several files, one per
+    /// dataset, say; they load into one store. Every dataset and version
+    /// the files state they hold is recorded in the trace, which grading
+    /// refuses unless they are exactly the benchmark's targets.
     #[arg(long)]
     graph: Vec<PathBuf>,
     /// The dataset those files hold, as the benchmark's target names it
     /// (`target_datasets`' `dataset`, or cqa 0.1's `target_dataset`), for
-    /// a graph that does not state it. One that
-    /// contradicts what the graph states is refused.
+    /// a graph that does not state it. One that names none of the
+    /// datasets the graph states is refused.
     #[arg(long, requires_all = ["graph", "dataset_version"])]
     dataset: Option<String>,
     /// The version of that dataset, given with `--dataset`.
@@ -164,7 +165,7 @@ fn run() -> Result<ExitCode> {
                         write_trace(&t, &path)?;
                     }
                     grade(&b, &t, allowed).with_context(|| {
-                        format!("the baseline's trace names its graph by {named_by}")
+                        format!("the baseline's trace names its graphs by {named_by}")
                     })?
                 }
             };
@@ -192,12 +193,12 @@ fn run() -> Result<ExitCode> {
 
 impl Retrieval {
     /// Run the baseline over the graph and return its trace for `b`, with
-    /// what named the graph it records (see [`over`]).
+    /// what named the graphs it records (see [`over`]).
     fn trace(self, b: &Benchmark) -> Result<(Trace, &'static str)> {
         let retriever = Baseline::from_paths(&self.graph).context("reading the graph")?;
         let stated = retriever
-            .stated_graph()
-            .context("reading which dataset the graph holds")?;
+            .stated_graphs()
+            .context("reading which datasets the graph holds")?;
         let given = self
             .dataset
             .zip(self.dataset_version)
@@ -205,29 +206,34 @@ impl Retrieval {
                 dataset,
                 dataset_version,
             });
-        let (graph, named_by) = over(stated, given)?;
-        Ok((retriever.run(b, [graph].into(), self.hops)?, named_by))
+        let (graphs, named_by) = over(stated, given)?;
+        Ok((retriever.run(b, graphs, self.hops)?, named_by))
     }
 }
 
-/// The graph the baseline runs over, and what named it: what its files
-/// state, or what the flags give where the files state nothing. The flags
-/// never override the files, since that would relabel a graph past
-/// grading's check that it is the benchmark's target. They agree when
-/// grading would take them as the same graph, a pre-release as its
+/// The datasets the baseline runs over, and what named them: every one
+/// its files state, or the one the flags give where the files state
+/// nothing. The flags never override the files, since that would relabel a
+/// graph past grading's check that it is the benchmark's target. Beside
+/// what the files state they must name one of those datasets, and they do
+/// when grading would take them as the same graph, a pre-release as its
 /// release.
-fn over(stated: Option<Graph>, given: Option<Graph>) -> Result<(Graph, &'static str)> {
-    match (stated, given) {
-        (Some(stated), Some(given)) if !stated.matches(&given) => bail!(
-            "the graph states it holds {stated}, and --dataset and --dataset-version say {given}"
-        ),
-        (Some(graph), _) => Ok((graph, "the graph's dcat:Dataset node")),
-        (None, Some(graph)) => Ok((graph, "--dataset and --dataset-version")),
-        (None, None) => bail!(
+fn over(stated: BTreeSet<Graph>, given: Option<Graph>) -> Result<(BTreeSet<Graph>, &'static str)> {
+    if stated.is_empty() {
+        let given = given.context(
             "the graph does not state which dataset it holds; name it with \
-             --dataset and --dataset-version"
-        ),
+             --dataset and --dataset-version",
+        )?;
+        return Ok((BTreeSet::from([given]), "--dataset and --dataset-version"));
     }
+    if let Some(given) = given.filter(|g| !stated.iter().any(|s| s.matches(g))) {
+        let stated: Vec<String> = stated.iter().map(Graph::to_string).collect();
+        bail!(
+            "the graph states it holds {}, and --dataset and --dataset-version say {given}",
+            stated.join(", ")
+        );
+    }
+    Ok((stated, "the files' dcat:Dataset nodes"))
 }
 
 impl Judge {
@@ -363,40 +369,63 @@ mod tests {
         );
     }
 
-    fn named(dataset: &str, version: &str) -> Option<Graph> {
-        Some(Graph {
+    fn named(dataset: &str, version: &str) -> Graph {
+        Graph {
             dataset: dataset.into(),
             dataset_version: version.into(),
-        })
+        }
     }
 
     #[test]
-    fn the_graphs_statement_names_it_whatever_agreeing_flags_say() {
-        let stated = named("worked-example", "0.2.1-dev");
-        for given in [
-            None,
-            named("worked-example", "0.2.1-dev"),
-            named("worked-example", "0.2.1"),
+    fn every_dataset_the_graph_states_is_run_over_whatever_agreeing_flags_say() {
+        // Agreeing as grading would take it, a pre-release as its release.
+        for (stated, agreeing) in [
+            (
+                vec![named("worked-example", "0.2.1-dev")],
+                vec![
+                    named("worked-example", "0.2.1-dev"),
+                    named("worked-example", "0.2.1"),
+                ],
+            ),
+            (
+                vec![named("acme", "0.1.0"), named("catalog", "0.1.0-dev")],
+                vec![named("catalog", "0.1.0-dev"), named("catalog", "0.1.0")],
+            ),
         ] {
-            let (graph, by) = over(stated.clone(), given.clone()).unwrap();
-            assert_eq!(Some(graph), stated, "{given:?}");
-            assert!(by.contains("dcat:Dataset"), "{given:?}: {by}");
+            let stated = BTreeSet::from_iter(stated);
+            for given in std::iter::once(None).chain(agreeing.into_iter().map(Some)) {
+                let (graphs, by) = over(stated.clone(), given.clone()).unwrap();
+                assert_eq!(graphs, stated, "{given:?}");
+                assert!(by.contains("dcat:Dataset"), "{given:?}: {by}");
+            }
         }
     }
 
     #[test]
     fn the_flags_name_a_graph_that_states_nothing() {
         let given = named("a-fork", "9.9.9");
-        let (graph, by) = over(None, given.clone()).unwrap();
-        assert_eq!(Some(graph), given);
+        let (graphs, by) = over(BTreeSet::new(), Some(given.clone())).unwrap();
+        assert_eq!(graphs, BTreeSet::from([given]));
         assert!(by.contains("--dataset"), "{by}");
     }
 
     #[test]
     fn flags_that_contradict_the_graph_are_refused() {
-        let stated = named("worked-example", "0.2.1");
-        for given in [named("a-fork", "0.2.1"), named("worked-example", "0.2.2")] {
-            assert!(over(stated.clone(), given.clone()).is_err(), "{given:?}");
+        let one = BTreeSet::from([named("worked-example", "0.2.1")]);
+        let several = BTreeSet::from([named("acme", "0.1.0"), named("catalog", "0.1.0")]);
+        for (stated, given) in [
+            (&one, named("a-fork", "0.2.1")),
+            (&one, named("worked-example", "0.2.2")),
+            (&several, named("stray", "0.1.0")),
+            (&several, named("catalog", "0.2.0")),
+        ] {
+            let err = over(stated.clone(), Some(given.clone()))
+                .err()
+                .unwrap_or_else(|| panic!("{given:?} beside {stated:?} was taken"))
+                .to_string();
+            for graph in stated.iter().chain([&given]) {
+                assert!(err.contains(&graph.to_string()), "{graph} in {err}");
+            }
         }
     }
 
@@ -412,7 +441,7 @@ mod tests {
 
     #[test]
     fn a_graph_named_by_nothing_is_refused() {
-        let err = over(None, None).unwrap_err().to_string();
+        let err = over(BTreeSet::new(), None).unwrap_err().to_string();
         assert!(err.contains("--dataset-version"), "{err}");
     }
 }

@@ -116,20 +116,30 @@ cqa-grader baseline --graph wine.ttl --benchmark wine-benchmark.ttl --output tra
 
 A graph published as several files (one Turtle file per dataset, say) takes
 one `--graph` per file. They load into one store, so there is no need to
-concatenate them first. The trace records which dataset those files hold,
+concatenate them first. The trace records which datasets those files hold,
 and at what version, as the files state it: panschema writes a blank
 `dcat:Dataset` node into each graph it publishes, with the dataset's name
-(`dcterms:identifier`) and version (`dcat:version`). Grading checks the two
-against the benchmark's target. Files that name more than one dataset are
-refused, so a benchmark that targets several datasets is graded from a
-trace, and not yet from the baseline.
+(`dcterms:identifier`) and version (`dcat:version`). Grading checks them
+against the benchmark's targets, so a benchmark that targets several
+datasets takes one `--graph` per dataset:
+
+```bash
+cqa-grader grade --baseline --benchmark nimbus-benchmark.ttl \
+  --graph nimbus-acme.ttl --graph nimbus-catalog.ttl --allow unanswered
+```
+
+Files that name one dataset at two versions, or a node that names two
+datasets, are refused (exit code 2).
 
 For a graph with no such node (one from panschema's 0.4.0 release, or from
 another producer), `--dataset` and `--dataset-version` name what the files
 hold, and the trace records them as given. They are a fallback, not an
-override: given beside a node that says something else, they are refused
-(exit code 2), since otherwise a flag could relabel a graph past grading's
-check.
+override: given beside nodes that name some other dataset or version, they
+are refused (exit code 2), since otherwise a flag could relabel a graph
+past grading's check. They name one dataset, and only where no file states
+one. A file with no node, given beside files that have one, is run with
+them, and the trace names only the datasets the other files state, as for
+one dataset published as several files of which one carries the node.
 
 A benchmark's CI needs the grade, not the trace, so `grade --baseline`
 grades the baseline in one run: in place of `--trace` it takes the

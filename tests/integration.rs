@@ -20,14 +20,7 @@ fn wines_graph_states_its_benchmarks_target() {
     // The CLI tests that run the baseline over wine.ttl with no flags rely
     // on this, so a fixture regen that moves one off the other fails here.
     let (benchmark, baseline) = wine();
-    assert_eq!(
-        baseline
-            .stated_graph()
-            .unwrap()
-            .into_iter()
-            .collect::<BTreeSet<_>>(),
-        benchmark.target_datasets
-    );
+    assert_eq!(baseline.stated_graphs().unwrap(), benchmark.target_datasets);
 }
 
 #[test]

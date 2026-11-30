@@ -127,8 +127,8 @@
           "test": "tests/cli.rs::a_graph_that_states_no_dataset_needs_the_flags"
         },
         {
-          "criterion": "Files that name more than one dataset are refused",
-          "test": "src/baseline.rs::files_naming_different_datasets_are_refused"
+          "criterion": "Files that name one dataset at two versions are refused",
+          "test": "src/baseline.rs::files_naming_one_dataset_at_two_versions_are_refused"
         }
       ]
     },
@@ -255,7 +255,7 @@
     {
       "id": "roadmap-now-baseline-several-datasets",
       "title": "Grade the baseline over several datasets",
-      "blurb": "The baseline reads which dataset its graph files hold and refuses files that state more than one, so a benchmark that targets several datasets is graded from a trace and not with grade --baseline. The baseline will read every dataset the files state and record each in its trace.",
+      "blurb": "A graph published one Turtle file per dataset gives the baseline one --graph per dataset. The baseline reads every dataset the files state and records each in its trace, so grade --baseline grades a benchmark that targets several.",
       "horizon": "now",
       "acceptance": [
         {
@@ -265,8 +265,17 @@
         {
           "criterion": "The baseline reads every dataset its graph files state",
           "test": "src/baseline.rs::a_graph_stating_several_datasets_states_each"
+        },
+        {
+          "criterion": "A dataset node that names two datasets is refused",
+          "test": "src/baseline.rs::a_dataset_node_with_two_names_is_refused"
+        },
+        {
+          "criterion": "Flags that name none of the datasets the graph states are refused, naming them",
+          "test": "src/main.rs::flags_that_contradict_the_graph_are_refused"
         }
-      ]
+      ],
+      "status": "done"
     },
     {
       "id": "roadmap-now-evidence-sets",

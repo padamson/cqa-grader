@@ -106,13 +106,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   told to use 0.3 where the benchmark targets several datasets. The report
   names them as `graphs`, and the text report's header lists each dataset
   at its version. A pre-release grades as its release: `0.2.1-dev` matches
-  a key pinned to `0.2.1`, and the other way round. `baseline` reads the
-  two from the graph's `dcat:Dataset` node (`Baseline::stated_graph`), as
-  panschema writes it, never copying the benchmark's, so a benchmark's CI
-  passes only `--graph`. Files that name more than one dataset are refused,
-  so the baseline does not yet run for a benchmark that targets several.
-  For a graph with no node, `--dataset` and `--dataset-version` name it;
-  beside a node they must agree with it, or the baseline exits 2.
+  a key pinned to `0.2.1`, and the other way round. `baseline` reads them
+  from each graph file's `dcat:Dataset` node (`Baseline::stated_graphs`),
+  as panschema writes it, never copying the benchmark's, so a benchmark's
+  CI passes only `--graph`, one per dataset where it targets several.
+  Files that name one dataset at two versions, or a node that names two
+  datasets, are refused. For a graph with no node, `--dataset` and
+  `--dataset-version` name it; beside nodes they must name one of the
+  datasets the nodes state, or the baseline exits 2.
 - Each question ends `passed`, `unanswered`, `over-limit`, `wrong`, or
   `unattempted` (`Outcome`), and the summary counts them; the outcome
   replaces the report's per-question `passed` flag and its `failed` count.
