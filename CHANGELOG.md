@@ -114,6 +114,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   datasets, are refused. For a graph with no node, `--dataset` and
   `--dataset-version` name it; beside nodes they must name one of the
   datasets the nodes state, or the baseline exits 2.
+- A format 0.3 trace can name the files its graph was loaded from, in
+  `files` (`GraphFile`): each file's name, the SHA-256 of its bytes, and
+  the datasets it states it holds. `baseline` always writes it
+  (`Baseline::files`), reading each file's `dcat:Dataset` node from that
+  file alone, so a file that states no dataset is named beside the ones
+  that do, and a file whose node cannot be read is named in the error. The
+  report repeats the list as `files`, and the text report gives one `file`
+  line each, or says the trace records none. A file that states a dataset
+  the trace's `graphs` do not name is refused. Grading does not open the
+  files, so the digests are the system's record. Files that state one
+  dataset at two versions are named in the refusal. A fault in what a
+  graph states is now refused when it loads (`Baseline::from_paths`,
+  `Baseline::from_turtle`), so `Baseline::stated_graphs` no longer fails,
+  and `Baseline::run` refuses graphs that leave out a dataset one of its
+  files states.
 - Each question ends `passed`, `unanswered`, `over-limit`, `wrong`, or
   `unattempted` (`Outcome`), and the summary counts them; the outcome
   replaces the report's per-question `passed` flag and its `failed` count.

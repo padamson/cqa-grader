@@ -535,12 +535,21 @@ fn traced(cmd: &mut Command, trace: PathBuf) -> PathBuf {
 /// `subcommand` (`baseline`, or `grade` with `--baseline`) over `graphs`
 /// against wine's benchmark, with no flags naming the graph.
 fn over_wine(subcommand: &str, graphs: &[&Path]) -> Command {
+    over(
+        subcommand,
+        &common::fixture_path("wine-benchmark.ttl"),
+        graphs,
+    )
+}
+
+/// `subcommand` over `graphs` against `benchmark`, as [`over_wine`].
+fn over(subcommand: &str, benchmark: &Path, graphs: &[&Path]) -> Command {
     let mut cmd = cli();
     cmd.arg(subcommand);
     for graph in graphs {
         cmd.arg("--graph").arg(graph);
     }
-    cmd.args(["--benchmark", &fixture("wine-benchmark.ttl")]);
+    cmd.arg("--benchmark").arg(benchmark);
     cmd
 }
 
@@ -739,29 +748,24 @@ fn dataset_file(dir: &Path, dataset: &str, iri: &str, label: &str) -> PathBuf {
     path
 }
 
+/// One graph file per dataset [`two_dataset_benchmark`] targets, `acme`
+/// then `catalog`, each holding the anchor its question names there.
+fn two_dataset_files(dir: &Path) -> [PathBuf; 2] {
+    [
+        dataset_file(dir, "acme", "https://example.org/acme/r1", "Gateway"),
+        dataset_file(dir, "catalog", "https://example.org/catalog/r2", "Provider"),
+    ]
+}
+
 #[test]
 fn the_baseline_is_graded_over_every_target_dataset() {
     let dir = tempdir();
     let benchmark = two_dataset_benchmark(&dir);
-    let acme = dataset_file(&dir, "acme", "https://example.org/acme/r1", "Gateway");
-    let catalog = dataset_file(
-        &dir,
-        "catalog",
-        "https://example.org/catalog/r2",
-        "Provider",
-    );
+    let [acme, catalog] = two_dataset_files(&dir);
 
     // `report_json` refuses exit 2, so this is graded, passed or not;
     // whether the baseline answers is the retrieval tests' claim.
-    let (_, json) = report_json(
-        cli()
-            .args(["grade", "--baseline", "--benchmark"])
-            .arg(&benchmark)
-            .arg("--graph")
-            .arg(&acme)
-            .arg("--graph")
-            .arg(&catalog),
-    );
+    let (_, json) = report_json(over("grade", &benchmark, &[&acme, &catalog]).arg("--baseline"));
 
     assert_eq!(
         json["graphs"],
@@ -769,6 +773,45 @@ fn the_baseline_is_graded_over_every_target_dataset() {
             {"dataset": "acme", "dataset_version": "0.1.0"},
             {"dataset": "catalog", "dataset_version": "0.1.0"}
         ]),
+        "{json}"
+    );
+}
+
+#[test]
+fn the_report_names_every_file_the_baseline_loaded() {
+    // A file that states no dataset adds its triples to the graph the
+    // baseline answers from, so the report names it beside the files
+    // that state theirs.
+    let dir = tempdir();
+    let benchmark = two_dataset_benchmark(&dir);
+    let [acme, catalog] = two_dataset_files(&dir);
+    // One line with an escaped newline, so its bytes, and the digest
+    // `shasum -a 256` gave for them, are the same on every checkout.
+    let edges = dir.join("edges.ttl");
+    std::fs::write(
+        &edges,
+        "<https://example.org/acme/r1> <https://example.org/runs-on> <https://example.org/catalog/r2> .\n",
+    )
+    .unwrap();
+
+    let (_, json) =
+        report_json(over("grade", &benchmark, &[&acme, &edges, &catalog]).arg("--baseline"));
+
+    let files = json["files"].as_array().unwrap_or_else(|| panic!("{json}"));
+    let stating: Vec<(&serde_json::Value, &serde_json::Value)> =
+        files.iter().map(|f| (&f["name"], &f["graphs"])).collect();
+    let at = |dataset: &str| serde_json::json!([{"dataset": dataset, "dataset_version": "0.1.0"}]);
+    assert_eq!(
+        stating,
+        [
+            (&"acme.ttl".into(), &at("acme")),
+            (&"edges.ttl".into(), &serde_json::Value::Null),
+            (&"catalog.ttl".into(), &at("catalog")),
+        ],
+        "{json}"
+    );
+    assert_eq!(
+        files[1]["sha256"], "3e9a0b6a71d439b79150a2630e446fdc2f41509300f4ef1d1548a3637f0f49c3",
         "{json}"
     );
 }
@@ -810,6 +853,32 @@ fn the_documented_trace_is_read_as_written() {
         .map(|r| r["question"].as_str().unwrap())
         .collect();
     assert_eq!(passed, ["cq-03"]);
+}
+
+#[test]
+fn the_documented_file_line_is_the_one_the_baseline_prints_for_wine() {
+    // The README and the site's example carry wine.ttl's digest, which a
+    // fixture regeneration moves.
+    let out = over_wine("grade", &[&common::fixture_path("wine.ttl")])
+        .args(["--baseline", "--allow", "unanswered"])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let file_line = stdout
+        .lines()
+        .find(|l| l.starts_with("  file "))
+        .unwrap_or_else(|| panic!("no file line in {stdout}"));
+    let digest = file_line.split_whitespace().nth(3).unwrap();
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let readme = std::fs::read_to_string(root.join("README.md")).unwrap();
+    let example =
+        std::fs::read_to_string(root.join("crates/site/snippets/example_output.txt")).unwrap();
+    for (name, text) in [("README.md", &readme), ("example_output.txt", &example)] {
+        assert!(text.lines().any(|l| l == file_line), "{name}: {file_line}");
+    }
+    // Once in the example output, once in the trace's `files` example.
+    assert_eq!(readme.matches(digest).count(), 2, "{digest}");
 }
 
 #[test]
@@ -869,6 +938,30 @@ fn a_graph_that_fails_to_load_is_named() {
     assert!(stderr.contains("broken.ttl"), "{stderr}");
     // The file's error is its source, so a chain printer shows it once.
     assert_eq!(stderr.matches("rdf:").count(), 1, "{stderr}");
+}
+
+#[test]
+fn a_file_with_a_faulty_dataset_node_is_named() {
+    // Among several files, nothing else says which one misstates itself.
+    let dir = tempdir();
+    let faulty = dir.join("faulty.ttl");
+    std::fs::write(
+        &faulty,
+        "@prefix dcat: <http://www.w3.org/ns/dcat#> . [] a dcat:Dataset ; dcat:version \"1\" .",
+    )
+    .unwrap();
+
+    let out = over_wine("baseline", &[&common::fixture_path("wine.ttl"), &faulty])
+        .output()
+        .unwrap();
+
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{stderr}");
+    assert!(
+        stderr.contains("faulty.ttl") && stderr.contains("dcterms:identifier"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("wine.ttl"), "{stderr}");
 }
 
 /// Run the baseline over `graphs`, grade its trace against wine's

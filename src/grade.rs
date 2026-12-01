@@ -56,7 +56,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::benchmark::{AnswerKind, Benchmark, Limits, Order, Question};
-use crate::trace::{Attempt, Graph, System, TRACE_FORMAT, Trace, named, write_json};
+use crate::trace::{Attempt, Graph, GraphFile, System, TRACE_FORMAT, Trace, named, write_json};
 use crate::{Error, Result};
 
 /// What a check claims about an attempt, true when the check passes.
@@ -372,6 +372,10 @@ pub struct Report {
     /// The graphs the graded attempts were made over, as the trace names
     /// them. Grading has checked they are the benchmark's targets.
     pub graphs: BTreeSet<Graph>,
+    /// The files the graded system loaded its graph from, as the trace
+    /// names them. Empty when the trace does not record them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<GraphFile>,
     /// The system that was graded.
     pub system: System,
     /// The ways of failing the grade let through.
@@ -413,13 +417,23 @@ impl Report {
             self.benchmark,
             self.system.name,
             version,
-            self.graphs
-                .iter()
-                .map(|g| format!("{} {}", g.dataset, g.dataset_version))
-                .collect::<Vec<_>>()
-                .join(", "),
+            plainly(&self.graphs),
             self.allowed.describe()
         ));
+        if self.files.is_empty() {
+            out.push_str("  files not recorded in the trace\n");
+        }
+        for file in &self.files {
+            let states = if file.graphs.is_empty() {
+                "no dataset".to_string()
+            } else {
+                plainly(&file.graphs)
+            };
+            out.push_str(&format!(
+                "  file {}  sha256 {}  states {states}\n",
+                file.name, file.sha256
+            ));
+        }
         let width = self
             .results
             .iter()
@@ -470,6 +484,16 @@ impl Report {
         out.push('\n');
         out
     }
+}
+
+/// Graphs as a text report names them: `worked-example 0.2.1`, joined by
+/// commas.
+fn plainly(graphs: &BTreeSet<Graph>) -> String {
+    graphs
+        .iter()
+        .map(|g| format!("{} {}", g.dataset, g.dataset_version))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// One way the graphs a trace was run over miss a benchmark's targets.
@@ -596,6 +620,7 @@ pub fn grade(benchmark: &Benchmark, trace: &Trace, allowed: Allowed) -> Result<R
     Ok(Report {
         benchmark: benchmark.id.clone(),
         graphs: trace.graphs.clone(),
+        files: trace.files.clone(),
         system: trace.system.clone(),
         passed: results.iter().all(|r| !r.rejected),
         allowed,
@@ -1884,6 +1909,71 @@ mod tests {
         assert!(tolerant.passed, "{}", tolerant.to_text());
         let strict = grade(&b, &t, Allowed::default()).unwrap();
         assert!(!strict.passed, "{}", strict.to_text());
+    }
+
+    /// Wine graded from a trace with no attempts that names `files`.
+    fn graded_from(files: Vec<GraphFile>) -> Report {
+        let b = wine();
+        let mut t = trace_with(&b, Vec::new());
+        t.files = files;
+        grade(&b, &t, Allowed::default()).unwrap()
+    }
+
+    /// One file that states wine's target, and one that states no dataset.
+    fn stating_and_silent() -> [GraphFile; 2] {
+        [
+            GraphFile::new("wine.ttl", b"wine", wine().target_datasets),
+            GraphFile::new("edges.ttl", b"edges", []),
+        ]
+    }
+
+    #[test]
+    fn a_report_names_the_files_its_trace_names() {
+        let files = stating_and_silent().to_vec();
+
+        assert_eq!(graded_from(files.clone()).files, files);
+    }
+
+    #[test]
+    fn a_report_on_a_trace_naming_no_file_writes_none() {
+        let json = serde_json::to_value(graded_from(Vec::new())).unwrap();
+
+        assert_eq!(json.get("files"), None, "{json}");
+    }
+
+    #[test]
+    fn the_text_report_names_each_file_with_its_digest_and_what_it_states() {
+        let [stating, silent] = stating_and_silent();
+
+        let text = graded_from(vec![stating.clone(), silent.clone()]).to_text();
+
+        let line = |file: &GraphFile| {
+            text.lines()
+                .find(|l| l.contains(&file.name))
+                .unwrap_or_else(|| panic!("no line for {}: {text}", file.name))
+        };
+        let target = stating.graphs.first().unwrap();
+        for said in [&stating.sha256, &target.dataset, &target.dataset_version] {
+            assert!(line(&stating).contains(said.as_str()), "{said}: {text}");
+        }
+        assert!(
+            line(&silent).contains(&silent.sha256) && line(&silent).contains("no dataset"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn the_text_report_says_when_the_trace_records_no_files() {
+        // One line in place of the two that name files, whatever it says.
+        let named = graded_from(stating_and_silent().to_vec()).to_text();
+        let unnamed = graded_from(Vec::new()).to_text();
+
+        let only_in = |a: &str, b: &str| a.lines().filter(|l| !b.lines().any(|m| m == *l)).count();
+        assert_eq!(
+            (only_in(&named, &unnamed), only_in(&unnamed, &named)),
+            (2, 1),
+            "{named}\n{unnamed}"
+        );
     }
 
     #[test]

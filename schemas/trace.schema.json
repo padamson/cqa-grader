@@ -15,6 +15,16 @@
       "description": "The `cqa:id` of the benchmark these attempts answer (for wine,\n`wine-benchmark`).",
       "type": "string"
     },
+    "files": {
+      "description": "The files the system loaded its graph from, in the order it loaded\nthem, in format `0.3`. A trace may leave them out, and a report on\nit then names none.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/GraphFile"
+      }
+    },
     "graph": {
       "description": "The graph the attempts were made over, in formats `0.1` and `0.2`.",
       "anyOf": [
@@ -48,6 +58,9 @@
   "additionalProperties": false,
   "else": {
     "properties": {
+      "files": {
+        "type": "null"
+      },
       "graph": {
         "type": "object"
       },
@@ -160,6 +173,34 @@
       "required": [
         "dataset",
         "dataset_version"
+      ]
+    },
+    "GraphFile": {
+      "description": "A file a system loaded its graph from.",
+      "type": "object",
+      "properties": {
+        "graphs": {
+          "description": "The datasets the file states it holds, each at its version, every\none among the trace's `graphs`. A file that states none still adds\nits triples to the graph a system answers from.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Graph"
+          },
+          "uniqueItems": true
+        },
+        "name": {
+          "description": "The file's name, without the directory it was read from. Two files\nwith one name are told apart by their digests.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "The SHA-256 of the file's bytes, as 64 lowercase hex digits.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "sha256"
       ]
     },
     "System": {

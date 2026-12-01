@@ -73,9 +73,10 @@ struct Key {
 struct Retrieval {
     /// The target graph's published Turtle artifact (schema plus
     /// instances). Repeat for a graph published as several files, one per
-    /// dataset, say; they load into one store. Every dataset and version
-    /// the files state they hold is recorded in the trace, which grading
-    /// refuses unless they are exactly the benchmark's targets.
+    /// dataset, say; they load into one store. The trace records each
+    /// file by name and SHA-256, and every dataset and version the files
+    /// state they hold, which grading refuses unless they are exactly the
+    /// benchmark's targets.
     #[arg(long)]
     graph: Vec<PathBuf>,
     /// The dataset those files hold, as the benchmark's target names it
@@ -196,9 +197,6 @@ impl Retrieval {
     /// what named the graphs it records (see [`over`]).
     fn trace(self, b: &Benchmark) -> Result<(Trace, &'static str)> {
         let retriever = Baseline::from_paths(&self.graph).context("reading the graph")?;
-        let stated = retriever
-            .stated_graphs()
-            .context("reading which datasets the graph holds")?;
         let given = self
             .dataset
             .zip(self.dataset_version)
@@ -206,7 +204,7 @@ impl Retrieval {
                 dataset,
                 dataset_version,
             });
-        let (graphs, named_by) = over(stated, given)?;
+        let (graphs, named_by) = over(retriever.stated_graphs().clone(), given)?;
         Ok((retriever.run(b, graphs, self.hops)?, named_by))
     }
 }

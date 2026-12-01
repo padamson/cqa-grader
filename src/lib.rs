@@ -39,7 +39,7 @@ pub use benchmark::{AnswerKind, Benchmark, Limits, Order, Question, Refusal, Unr
 pub use grade::{
     Allow, Allowed, Check, CheckName, Failure, Outcome, QuestionResult, Report, Summary, grade,
 };
-pub use trace::{Attempt, Graph, System, TRACE_FORMAT, Trace};
+pub use trace::{Attempt, Graph, GraphFile, System, TRACE_FORMAT, Trace};
 
 /// Errors this crate reports.
 #[derive(Debug, thiserror::Error)]

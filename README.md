@@ -86,6 +86,7 @@ cqa-grader grade --benchmark wine-benchmark.ttl --trace trace.json --format json
 
 ```text
 wine-benchmark: grading cqa-grader baseline 0.1.0 over worked-example 0.2.1, requiring every question to pass, allowing unanswered
+  file wine.ttl  sha256 3e75d3d28914bcfc9df734a971caf16eff32a0c926fe3b10e949ad85256bb12e  states worked-example 0.2.1
   cq-02 lookup                  ok          recall 1.00  precision 0.02  retrieved 46
   cq-03 closed_world_negative   unanswered  recall 1.00  precision 0.18  retrieved 11
     absence-asserted (allowed): the key says none on record, and the attempt does not assert absence
@@ -131,6 +132,11 @@ cqa-grader grade --baseline --benchmark nimbus-benchmark.ttl \
 Files that name one dataset at two versions, or a node that names two
 datasets, are refused (exit code 2).
 
+The trace also names every file the baseline loaded, in `files`: the
+file's name, the SHA-256 of its bytes, and the datasets that file states it
+holds. The report repeats them, as one `file` line each in the text report,
+so a grade can be traced to the files it was made from.
+
 For a graph with no such node (one from panschema's 0.4.0 release, or from
 another producer), `--dataset` and `--dataset-version` name what the files
 hold, and the trace records them as given. They are a fallback, not an
@@ -138,8 +144,10 @@ override: given beside nodes that name some other dataset or version, they
 are refused (exit code 2), since otherwise a flag could relabel a graph
 past grading's check. They name one dataset, and only where no file states
 one. A file with no node, given beside files that have one, is run with
-them, and the trace names only the datasets the other files state, as for
-one dataset published as several files of which one carries the node.
+them, so its triples are in the graph the baseline answers from. The
+trace's `graphs` name only the datasets the other files state, as for one
+dataset published as several files of which one carries the node, and its
+`files` name that file with the rest, as stating no dataset.
 
 A benchmark's CI needs the grade, not the trace, so `grade --baseline`
 grades the baseline in one run: in place of `--trace` it takes the
@@ -200,6 +208,31 @@ key orders is graded on it; on any other question it is only checked for
 grounding (below). `sequence` is new in format 0.2, and `graphs` in 0.3,
 where formats 0.1 and 0.2 name their one graph as `graph`. The grader still
 reads a 0.1 or 0.2 trace, and refuses a 0.1 trace that carries a `sequence`.
+
+`files` (optional, format 0.3) names the files the system loaded its graph
+from, in the order it loaded them:
+
+```json
+"files": [
+  {
+    "name": "wine.ttl",
+    "sha256": "3e75d3d28914bcfc9df734a971caf16eff32a0c926fe3b10e949ad85256bb12e",
+    "graphs": [{ "dataset": "worked-example", "dataset_version": "0.2.1" }]
+  }
+]
+```
+
+Each entry gives the file's `name` (without its directory), the `sha256` of
+its bytes as 64 lowercase hex digits, and in `graphs` the datasets the file
+states it holds, left out for a file that states none. The baseline always
+writes `files`. A trace from another system may leave it out, and the
+report then says its files are not recorded. A file that states a dataset
+the trace's `graphs` do not name is refused (exit code 2), since the trace
+would then be over more than `graphs` says. Grading copies `files` into the
+report and does not open the files, so the digests are the system's record
+of what it loaded, not something the grader has checked. Two files with one
+name are told apart by their digests.
+
 The schema is in
 [schemas/trace.schema.json](schemas/trace.schema.json).
 

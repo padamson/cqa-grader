@@ -278,6 +278,35 @@
       "status": "done"
     },
     {
+      "id": "roadmap-now-trace-files",
+      "title": "Name the files a grade was made from",
+      "blurb": "The baseline's trace names every graph file it loaded: the file's name, the SHA-256 of its bytes, and the datasets that file states it holds. The report repeats them, so a file that states no dataset and still adds triples to the graph is on the record.",
+      "horizon": "now",
+      "acceptance": [
+        {
+          "criterion": "grade --baseline reports every file it loaded, a file that states no dataset among them, with its SHA-256",
+          "test": "tests/cli.rs::the_report_names_every_file_the_baseline_loaded"
+        },
+        {
+          "criterion": "Each file is named with the datasets it alone states",
+          "test": "src/baseline.rs::each_file_is_named_with_the_datasets_it_alone_states"
+        },
+        {
+          "criterion": "A trace that names its files reads back as written",
+          "test": "src/trace.rs::a_trace_naming_its_files_reads_back_as_written"
+        },
+        {
+          "criterion": "A trace in format 0.1 or 0.2, which has no field for files, is refused if it names any",
+          "test": "src/trace.rs::files_in_an_older_format_are_refused_read_or_built"
+        },
+        {
+          "criterion": "The text report says when a trace records no files",
+          "test": "src/grade.rs::the_text_report_says_when_the_trace_records_no_files"
+        }
+      ],
+      "status": "done"
+    },
+    {
       "id": "roadmap-now-evidence-sets",
       "title": "Alternative evidence sets",
       "blurb": "More than one set of records can support some answers; any one set satisfies the anchors, so a correct answer resting on other evidence than the key's first choice passes. Waits on cqa declaring them, which its v0.2 scope does not yet include.",

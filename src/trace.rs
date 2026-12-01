@@ -16,6 +16,7 @@ use std::path::Path;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::{Error, Result};
 
@@ -119,6 +120,21 @@ fn trace_names_twice((dataset, graphs): (&str, String)) -> String {
     format!("the trace names dataset {dataset:?} twice: {graphs}")
 }
 
+/// A trace's fault when it names files in `format`, which has no field
+/// for them.
+fn files_in_older(format: &str) -> String {
+    format!("`files` is a field of trace_format {TRACE_FORMAT:?}, and this trace is {format:?}")
+}
+
+/// Whether `digest` is a SHA-256 as a trace writes one: 64 lowercase hex
+/// digits.
+fn is_sha256(digest: &str) -> bool {
+    digest.len() == 64
+        && digest
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 /// Graphs as errors name them, joined by commas.
 pub(crate) fn named<'a>(graphs: impl IntoIterator<Item = &'a Graph>) -> String {
     graphs
@@ -126,6 +142,43 @@ pub(crate) fn named<'a>(graphs: impl IntoIterator<Item = &'a Graph>) -> String {
         .map(Graph::to_string)
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// A file a system loaded its graph from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GraphFile {
+    /// The file's name, without the directory it was read from. Two files
+    /// with one name are told apart by their digests.
+    pub name: String,
+    /// The SHA-256 of the file's bytes, as 64 lowercase hex digits.
+    #[schemars(extend("pattern" = "^[0-9a-f]{64}$"))]
+    pub sha256: String,
+    /// The datasets the file states it holds, each at its version, every
+    /// one among the trace's `graphs`. A file that states none still adds
+    /// its triples to the graph a system answers from.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub graphs: BTreeSet<Graph>,
+}
+
+impl GraphFile {
+    /// The entry for a file named `name` that holds `bytes` and states it
+    /// holds `graphs`.
+    pub fn new(
+        name: impl Into<String>,
+        bytes: &[u8],
+        graphs: impl IntoIterator<Item = Graph>,
+    ) -> Self {
+        let sha256 = Sha256::digest(bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        GraphFile {
+            name: name.into(),
+            sha256,
+            graphs: graphs.into_iter().collect(),
+        }
+    }
 }
 
 /// What a system did with one question.
@@ -187,6 +240,10 @@ pub struct Trace {
     /// anchors written against one version of a dataset say nothing about
     /// retrieval over another.
     pub graphs: BTreeSet<Graph>,
+    /// The files the system loaded its graph from, in the order it loaded
+    /// them. Empty for a trace that does not record them, as one in format
+    /// `0.1` or `0.2` cannot. Format 0.3.
+    pub files: Vec<GraphFile>,
     /// The system under test.
     pub system: System,
     /// One attempt per question. A question with no attempt fails.
@@ -210,7 +267,11 @@ pub struct Trace {
         },
         "else" = {
             "required": ["graph"],
-            "properties": {"graph": {"type": "object"}, "graphs": {"type": "null"}}
+            "properties": {
+                "graph": {"type": "object"},
+                "graphs": {"type": "null"},
+                "files": {"type": "null"}
+            }
         }
     )
 )]
@@ -230,6 +291,11 @@ struct TraceJson {
     /// nothing about retrieval over another.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     graphs: Option<Vec<Graph>>,
+    /// The files the system loaded its graph from, in the order it loaded
+    /// them, in format `0.3`. A trace may leave them out, and a report on
+    /// it then names none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    files: Option<Vec<GraphFile>>,
     /// The system under test.
     system: System,
     /// One attempt per question. A question with no attempt fails.
@@ -267,10 +333,14 @@ impl TryFrom<TraceJson> for Trace {
             (true, None, None) => return Err("missing field `graphs`".into()),
             (false, None, None) => return Err("missing field `graph`".into()),
         };
+        if format != TRACE_FORMAT && json.files.is_some() {
+            return Err(files_in_older(&format));
+        }
         Ok(Trace {
             trace_format: format,
             benchmark: json.benchmark,
             graphs,
+            files: json.files.unwrap_or_default(),
             system: json.system,
             attempts: json.attempts,
         })
@@ -304,6 +374,7 @@ impl From<Trace> for TraceJson {
             benchmark: trace.benchmark,
             graph,
             graphs,
+            files: Some(trace.files).filter(|files| !files.is_empty()),
             system: trace.system,
             attempts: trace.attempts,
         }
@@ -321,6 +392,7 @@ impl Trace {
             trace_format: TRACE_FORMAT.to_string(),
             benchmark: benchmark.into(),
             graphs: graphs.into_iter().collect(),
+            files: Vec::new(),
             system,
             attempts: Vec::new(),
         }
@@ -353,11 +425,13 @@ impl Trace {
     }
 
     /// The format version is one this crate reads, every field is one that
-    /// version has, the graphs name each dataset once, and no question is
-    /// attempted twice.
+    /// version has, the graphs name each dataset once, each file has a
+    /// SHA-256 for its digest and states only datasets the graphs name (a
+    /// pre-release as its release), and no question is attempted twice.
     pub fn check(&self) -> Result<()> {
         check_format(&self.trace_format)?;
         self.check_graphs()?;
+        self.check_files()?;
         for attempt in &self.attempts {
             let Some(sequence) = &attempt.sequence else {
                 continue;
@@ -406,6 +480,29 @@ impl Trace {
             Some(twice) => Err(Error::Trace(trace_names_twice(twice))),
             None => Ok(()),
         }
+    }
+
+    fn check_files(&self) -> Result<()> {
+        if self.names_one_graph() && !self.files.is_empty() {
+            return Err(Error::Trace(files_in_older(&self.trace_format)));
+        }
+        for file in &self.files {
+            if !is_sha256(&file.sha256) {
+                return Err(Error::Trace(format!(
+                    "file {:?}: sha256 {:?} is not 64 lowercase hex digits",
+                    file.name, file.sha256
+                )));
+            }
+            let in_graphs = |stated: &&Graph| self.graphs.iter().any(|g| g.matches(stated));
+            if let Some(stray) = file.graphs.iter().find(|stated| !in_graphs(stated)) {
+                return Err(Error::Trace(format!(
+                    "file {:?} states it holds {stray}, and the trace's graphs name {}",
+                    file.name,
+                    named(&self.graphs)
+                )));
+            }
+        }
+        Ok(())
     }
 
     /// [`Check`](Self::check) the trace and serialize it to pretty-printed
@@ -833,6 +930,135 @@ pub(crate) mod tests {
                 "{err}"
             );
         }
+    }
+
+    /// A file named `name` that holds its own name as bytes and states it
+    /// holds `graphs`.
+    fn file(name: &str, graphs: &[Graph]) -> GraphFile {
+        GraphFile::new(name, name.as_bytes(), graphs.iter().cloned())
+    }
+
+    /// A format 0.3 trace over [`graph`], naming `files`.
+    fn loaded_from(files: Vec<GraphFile>) -> Trace {
+        let json = over(r#"[{"dataset": "d", "dataset_version": "1"}]"#);
+        let mut trace = Trace::from_json(&json).unwrap();
+        trace.files = files;
+        trace
+    }
+
+    /// SHA-256 of `abc`, the one-block example of FIPS 180-2.
+    const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+    #[test]
+    fn a_file_is_named_with_the_sha256_of_its_bytes() {
+        let file = GraphFile::new("abc.ttl", b"abc", []);
+
+        assert_eq!((file.name.as_str(), file.sha256.as_str()), ("abc.ttl", ABC));
+    }
+
+    #[test]
+    fn a_trace_naming_its_files_reads_back_as_written() {
+        // Over two graphs, each stated by one file, beside a file that
+        // states none.
+        let mut trace = loaded_from(vec![
+            file("d.ttl", &[graph()]),
+            file("edges.ttl", &[]),
+            file("e.ttl", &[at("e", "2")]),
+        ]);
+        trace.graphs.insert(at("e", "2"));
+
+        let json = trace.to_json().unwrap();
+
+        assert_eq!(Trace::from_json(&json).unwrap(), trace, "{json}");
+    }
+
+    #[test]
+    fn a_file_stating_no_dataset_writes_no_graphs() {
+        let json = serde_json::to_value(file("edges.ttl", &[])).unwrap();
+
+        assert_eq!(json.get("graphs"), None, "{json}");
+    }
+
+    #[test]
+    fn a_trace_naming_no_file_writes_none_and_reads_as_naming_none() {
+        let trace = loaded_from(vec![]);
+
+        let json: serde_json::Value = serde_json::from_str(&trace.to_json().unwrap()).unwrap();
+
+        assert_eq!(json.get("files"), None, "{json}");
+        assert_eq!(Trace::from_json(&json.to_string()).unwrap().files, []);
+    }
+
+    #[test]
+    fn files_in_an_older_format_are_refused_read_or_built() {
+        // 0.1 and 0.2 have no field for them, so the trace would not read
+        // back. An empty list is still the field.
+        let graph = r#""graph": {"dataset": "d", "dataset_version": "1"},"#;
+        for format in ["0.1", "0.2"] {
+            let quoted = format!("{format:?}");
+            let read = Trace::from_json(&naming(format, &format!(r#"{graph} "files": [],"#)));
+            let mut built = Trace::from_json(&naming(format, graph)).unwrap();
+            built.files = vec![file("d.ttl", &[])];
+
+            assert!(
+                matches!(&read, Err(Error::Json(e))
+                    if e.to_string().contains("`files`") && e.to_string().contains(&quoted)),
+                "{format}: {read:?}"
+            );
+            let built = built.check();
+            assert!(
+                matches!(&built, Err(Error::Trace(m))
+                    if m.contains("`files`") && m.contains(&quoted)),
+                "{format}: {built:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_digest_that_is_not_sha256_in_lowercase_hex_is_refused() {
+        for bad in [
+            ABC[1..].to_string(),
+            format!("{ABC}0"),
+            ABC.to_uppercase(),
+            ABC.replacen('b', "g", 1),
+        ] {
+            let trace = loaded_from(vec![GraphFile {
+                sha256: bad.clone(),
+                ..file("d.ttl", &[])
+            }]);
+
+            let err = trace.check().unwrap_err();
+
+            assert!(
+                matches!(&err, Error::Trace(m) if m.contains("\"d.ttl\"") && m.contains(&bad)),
+                "{bad}: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_file_stating_a_dataset_the_trace_does_not_name_is_refused() {
+        // The trace would be over more than its `graphs` say, which is what
+        // grading holds against the benchmark's targets.
+        for stray in [at("other", "1"), at("d", "2")] {
+            let trace = loaded_from(vec![file("x.ttl", &[graph(), stray.clone()])]);
+
+            let err = trace.check().unwrap_err();
+
+            assert!(
+                matches!(&err, Error::Trace(m)
+                    if m.contains("\"x.ttl\"") && m.contains(&stray.to_string())),
+                "{stray}: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_file_stating_a_pre_release_of_a_graph_the_trace_names_agrees_with_it() {
+        let mut trace = loaded_from(vec![file("d.ttl", &[at("d", "1.0.0-dev")])]);
+        trace.graphs = [at("d", "1.0.0")].into();
+
+        assert!(trace.check().is_ok(), "{:?}", trace.check());
     }
 
     #[test]

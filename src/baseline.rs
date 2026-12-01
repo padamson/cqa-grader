@@ -26,13 +26,13 @@
 //! that a real retriever has a precision floor to clear.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use oxigraph::store::Store;
 
 use crate::benchmark::Benchmark;
-use crate::rdf::{Row, load_turtle, load_turtle_files, select};
-use crate::trace::{Attempt, Graph, System, Trace, named_twice};
+use crate::rdf::{Row, copy, load_turtle, select};
+use crate::trace::{Attempt, Graph, GraphFile, System, Trace, named_twice};
 use crate::{Error, Result};
 
 /// Words that never link a question to a record on their own.
@@ -52,6 +52,10 @@ pub struct Baseline {
     individuals: Vec<Labelled>,
     /// Classes, with their label's normalized tokens and their instances.
     classes: Vec<Class>,
+    /// Every dataset the graph states it holds, each at its version.
+    stated: BTreeSet<Graph>,
+    /// The files the graph was loaded from, in the order given.
+    files: Vec<GraphFile>,
 }
 
 struct Labelled {
@@ -70,18 +74,104 @@ impl Baseline {
     /// The T-box triples each file repeats are a set and load once, except
     /// blank-node structure (restrictions, lists), which loads once per
     /// file; no blank node is ever a record, so retrieval is unchanged.
+    ///
+    /// Fails as [`from_turtle`](Self::from_turtle) does, naming the file
+    /// where the fault is one file's.
     pub fn from_paths<P: AsRef<Path>>(paths: impl IntoIterator<Item = P>) -> Result<Self> {
-        Self::from_store(load_turtle_files(paths)?)
+        let mut loading = Loading::default();
+        for path in paths {
+            let path = path.as_ref();
+            let mut load = || loading.add_file(path, &std::fs::read_to_string(path)?);
+            load().map_err(|e| Error::File {
+                path: path.to_owned(),
+                source: Box::new(e),
+            })?;
+        }
+        loading.finish()
     }
 
     /// Load a graph from Turtle text. Records are whatever is declared an
     /// `owl:NamedIndividual` with an `rdfs:label`, which is how panschema
     /// emits instance data.
+    ///
+    /// Fails with [`Error::Graph`] when what the text states about the
+    /// datasets it holds cannot be read (see
+    /// [`stated_graphs`](Self::stated_graphs)).
     pub fn from_turtle(turtle: &str) -> Result<Self> {
-        Self::from_store(load_turtle(turtle)?)
+        let mut loading = Loading::default();
+        loading.add(turtle)?;
+        loading.finish()
+    }
+}
+
+/// A graph being loaded, one Turtle text at a time.
+#[derive(Default)]
+struct Loading {
+    /// The graph so far: the first text's own store, with each later
+    /// text's triples copied in. `None` until a text is added.
+    store: Option<Store>,
+    stated: BTreeSet<Graph>,
+    /// Each file loaded, with where it was read from, for errors.
+    files: Vec<(PathBuf, GraphFile)>,
+}
+
+impl Loading {
+    /// Add Turtle text to the graph, and return the datasets it states it
+    /// holds.
+    fn add(&mut self, turtle: &str) -> Result<BTreeSet<Graph>> {
+        // Parsed alone first, so what it states is read from it, apart
+        // from the text loaded before it.
+        let own = load_turtle(turtle)?;
+        let stated = stated_in(&own)?;
+        match &self.store {
+            Some(graph) => copy(&own, graph)?,
+            None => self.store = Some(own),
+        }
+        self.stated.extend(stated.iter().cloned());
+        Ok(stated)
     }
 
-    fn from_store(store: Store) -> Result<Self> {
+    /// Add the text of the file at `path` to the graph, and record the
+    /// file under its name.
+    fn add_file(&mut self, path: &Path, turtle: &str) -> Result<()> {
+        let graphs = self.add(turtle)?;
+        let name = path.file_name().unwrap_or(path.as_os_str());
+        let file = GraphFile::new(name.to_string_lossy(), turtle.as_bytes(), graphs);
+        self.files.push((path.to_owned(), file));
+        Ok(())
+    }
+
+    /// The baseline over everything added.
+    fn finish(self) -> Result<Baseline> {
+        let Loading {
+            store,
+            stated,
+            files,
+        } = self;
+        let store = match store {
+            Some(store) => store,
+            None => Store::new().map_err(Error::rdf)?,
+        };
+        if let Some((dataset, graphs)) = named_twice(&stated) {
+            // By file, where files were loaded, so the two can be found: by
+            // path, since two files may share a name.
+            let by_file: Vec<String> = files
+                .iter()
+                .flat_map(|(path, file)| {
+                    let stating = file.graphs.iter().filter(|g| g.dataset == dataset);
+                    stating.map(move |g| format!("{} states {g}", path.display()))
+                })
+                .collect();
+            let versions = if by_file.is_empty() {
+                graphs
+            } else {
+                by_file.join(", ")
+            };
+            return Err(Error::Graph(format!(
+                "the graph names dataset {dataset:?} at more than one version: {versions}"
+            )));
+        }
+
         let mut individuals = Vec::new();
         for row in select(
             &store,
@@ -125,58 +215,75 @@ impl Baseline {
             store,
             individuals,
             classes: classes.into_values().collect(),
+            stated,
+            files: files.into_iter().map(|(_, file)| file).collect(),
         })
     }
+}
 
-    /// Every dataset the loaded files say they hold, each at its version,
-    /// read from the `dcat:Dataset` node panschema writes into each graph it
+/// The datasets a store holding one Turtle text states it holds: one per
+/// `dcat:Dataset` node that is the text's statement about itself.
+fn stated_in(store: &Store) -> Result<BTreeSet<Graph>> {
+    // Rows drop blank nodes, so each node is a group, and each of its two
+    // properties must hold one value. The count decides that; the joined
+    // values are for the message alone.
+    let rows = select(
+        store,
+        "PREFIX dcat: <http://www.w3.org/ns/dcat#>
+         PREFIX dcterms: <http://purl.org/dc/terms/>
+         SELECT (COUNT(DISTINCT ?n) AS ?name_count) (SAMPLE(?n) AS ?name)
+                (GROUP_CONCAT(DISTINCT COALESCE(STR(?n), 'a blank node'); SEPARATOR = ', ')
+                   AS ?name_all)
+                (COUNT(DISTINCT ?v) AS ?version_count) (SAMPLE(?v) AS ?version)
+                (GROUP_CONCAT(DISTINCT COALESCE(STR(?v), 'a blank node'); SEPARATOR = ', ')
+                   AS ?version_all)
+         WHERE {
+           ?d a dcat:Dataset .
+           OPTIONAL { ?d dcterms:identifier ?n }
+           OPTIONAL { ?d dcat:version ?v }
+           FILTER(isBlank(?d) && NOT EXISTS { ?s ?p ?d })
+         }
+         GROUP BY ?d",
+    )?;
+    rows.iter()
+        .map(|row| {
+            Ok(Graph {
+                dataset: one_value(row, "name", "dcterms:identifier")?,
+                dataset_version: one_value(row, "version", "dcat:version")?,
+            })
+        })
+        .collect()
+}
+
+impl Baseline {
+    /// Every dataset the graph states it holds, each at its version, read
+    /// from the `dcat:Dataset` node panschema writes into each graph it
     /// publishes: a blank node with `dcterms:identifier` and `dcat:version`.
-    /// Empty when no file carries one. A `dcat:Dataset` with an IRI, or a
-    /// blank one another node points at, is a record in the graph, not the
-    /// graph's statement about itself.
-    pub fn stated_graphs(&self) -> Result<BTreeSet<Graph>> {
-        // Rows drop blank nodes, so each node is a group, and each of its
-        // two properties must hold one value. The count decides that; the
-        // joined values are for the message alone.
-        let rows = select(
-            &self.store,
-            "PREFIX dcat: <http://www.w3.org/ns/dcat#>
-             PREFIX dcterms: <http://purl.org/dc/terms/>
-             SELECT (COUNT(DISTINCT ?n) AS ?name_count) (SAMPLE(?n) AS ?name)
-                    (GROUP_CONCAT(DISTINCT COALESCE(STR(?n), 'a blank node'); SEPARATOR = ', ')
-                       AS ?name_all)
-                    (COUNT(DISTINCT ?v) AS ?version_count) (SAMPLE(?v) AS ?version)
-                    (GROUP_CONCAT(DISTINCT COALESCE(STR(?v), 'a blank node'); SEPARATOR = ', ')
-                       AS ?version_all)
-             WHERE {
-               ?d a dcat:Dataset .
-               OPTIONAL { ?d dcterms:identifier ?n }
-               OPTIONAL { ?d dcat:version ?v }
-               FILTER(isBlank(?d) && NOT EXISTS { ?s ?p ?d })
-             }
-             GROUP BY ?d",
-        )?;
-        let mut stated = BTreeSet::new();
-        for row in rows {
-            stated.insert(Graph {
-                dataset: one_value(&row, "name", "dcterms:identifier")?,
-                dataset_version: one_value(&row, "version", "dcat:version")?,
-            });
-        }
-        if let Some((dataset, graphs)) = named_twice(&stated) {
-            return Err(Error::Graph(format!(
-                "the graph names dataset {dataset:?} at more than one version: {graphs}"
-            )));
-        }
-        Ok(stated)
+    /// Empty when nothing loaded carries one. A `dcat:Dataset` with an IRI,
+    /// or a blank one another node points at, is a record in the graph, not
+    /// the graph's statement about itself.
+    ///
+    /// A node without one name and one version, and one dataset stated at
+    /// two versions, are refused when the graph loads.
+    pub fn stated_graphs(&self) -> &BTreeSet<Graph> {
+        &self.stated
+    }
+
+    /// The files the graph was loaded from, in the order given, each with
+    /// the SHA-256 of its bytes and the datasets it states it holds. Empty
+    /// for a graph loaded from text.
+    pub fn files(&self) -> &[GraphFile] {
+        &self.files
     }
 
     /// Run every question in a benchmark and collect the attempts into a trace.
     ///
     /// `graphs` names the datasets this baseline was loaded from; the trace
-    /// records them as given. Only each question's `id` and `question` text
-    /// are read from the benchmark. The key (anchors, citations, kinds) and
-    /// the benchmark's own target are never consulted.
+    /// records them as given, and the files it was loaded from beside them.
+    /// Fails with [`Error::Trace`] when a file states a dataset `graphs`
+    /// leaves out. Only each question's `id` and `question` text are read
+    /// from the benchmark. The key (anchors, citations, kinds) and the
+    /// benchmark's own target are never consulted.
     pub fn run(
         &self,
         benchmark: &Benchmark,
@@ -194,11 +301,13 @@ impl Baseline {
                 )),
             },
         );
+        trace.files = self.files.clone();
         for q in &benchmark.questions {
             trace
                 .attempts
                 .push(self.retrieve(&q.id, &q.question, hops)?);
         }
+        trace.check()?;
         Ok(trace)
     }
 
@@ -328,7 +437,6 @@ fn contains_phrase(haystack: &[String], needle: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rdf::add_turtle;
 
     #[test]
     fn tokens_lowercase_split_and_singularize() {
@@ -361,16 +469,44 @@ mod tests {
          ex:xray a owl:NamedIndividual ; rdfs:label \"Xray\" .
          ex:red a owl:NamedIndividual ; rdfs:label \"Red\" .";
 
-    fn graph(triples: &str) -> Baseline {
-        Baseline::from_turtle(&format!("{PREFIXES} {RECORDS} {triples}")).unwrap()
+    /// The records and `triples`, loaded from text.
+    fn loaded(triples: &str) -> Result<Baseline> {
+        Baseline::from_turtle(&format!("{PREFIXES} {RECORDS} {triples}"))
     }
 
-    /// The records and `first` in one file, `second` in another, loaded
-    /// into one store.
-    fn two_files(first: &str, second: &str) -> Baseline {
-        let store = load_turtle(&format!("{PREFIXES} {RECORDS} {first}")).unwrap();
-        add_turtle(&store, &format!("{PREFIXES} {second}")).unwrap();
-        Baseline::from_store(store).unwrap()
+    fn graph(triples: &str) -> Baseline {
+        loaded(triples).unwrap()
+    }
+
+    /// What a graph holding `triples` states it holds.
+    fn stated(triples: &str) -> Result<BTreeSet<Graph>> {
+        loaded(triples).map(|b| b.stated_graphs().clone())
+    }
+
+    /// The records and `first` in `one/records.ttl`, `second` in
+    /// `two/more.ttl`, loaded as one graph. The names sort against the
+    /// order they load in.
+    fn two_files(first: &str, second: &str) -> Result<Baseline> {
+        let mut loading = Loading::default();
+        loading.add_file(
+            Path::new("one/records.ttl"),
+            &format!("{PREFIXES} {RECORDS} {first}"),
+        )?;
+        loading.add_file(Path::new("two/more.ttl"), &format!("{PREFIXES} {second}"))?;
+        loading.finish()
+    }
+
+    /// The message `stated` was refused with, as a fault in the graph.
+    fn refused(stated: Result<BTreeSet<Graph>>) -> String {
+        match stated {
+            Err(Error::Graph(m)) => m,
+            other => panic!("expected Graph, got {other:?}"),
+        }
+    }
+
+    /// What [`two_files`] states it holds.
+    fn two_files_stated(first: &str, second: &str) -> Result<BTreeSet<Graph>> {
+        two_files(first, second).map(|b| b.stated_graphs().clone())
     }
 
     #[test]
@@ -398,7 +534,7 @@ mod tests {
              ex:alpha ex:near ex:xray .
              ex:xray ex:near ex:red .";
         let whole = graph(edges);
-        let split = two_files("", edges);
+        let split = two_files("", edges).unwrap();
         for (question, hops) in [("Tell me about Alpha.", 2), ("Which colour is it?", 1)] {
             let expected = whole.retrieve("q", question, hops).unwrap();
             assert_eq!(
@@ -449,24 +585,24 @@ mod tests {
 
     #[test]
     fn a_graph_states_the_dataset_it_holds() {
-        let g = graph(&dataset_node("[]", Some("worked-example"), Some("0.2.1")));
+        let node = dataset_node("[]", Some("worked-example"), Some("0.2.1"));
         assert_eq!(
-            g.stated_graphs().unwrap(),
+            stated(&node).unwrap(),
             BTreeSet::from([stating("worked-example", "0.2.1")])
         );
     }
 
     #[test]
     fn a_graph_without_a_dataset_node_states_nothing() {
-        assert_eq!(graph("").stated_graphs().unwrap(), BTreeSet::new());
+        assert_eq!(stated("").unwrap(), BTreeSet::new());
     }
 
     #[test]
     fn a_dataset_with_an_iri_is_a_record_not_the_graphs_statement() {
         // A graph about datasets holds dcat:Dataset records; only the blank
         // node panschema writes speaks for the graph.
-        let g = graph(&dataset_node("ex:survey", Some("survey"), Some("1.0")));
-        assert_eq!(g.stated_graphs().unwrap(), BTreeSet::new());
+        let record = dataset_node("ex:survey", Some("survey"), Some("1.0"));
+        assert_eq!(stated(&record).unwrap(), BTreeSet::new());
     }
 
     #[test]
@@ -474,7 +610,7 @@ mod tests {
         // Blank nodes are local to a file, so this is two nodes that agree.
         let node = dataset_node("[]", Some("worked-example"), Some("0.2.1"));
         assert_eq!(
-            two_files(&node, &node).stated_graphs().unwrap(),
+            two_files_stated(&node, &node).unwrap(),
             BTreeSet::from([stating("worked-example", "0.2.1")])
         );
     }
@@ -482,13 +618,13 @@ mod tests {
     #[test]
     fn a_graph_stating_several_datasets_states_each() {
         // As a graph published one file per dataset does.
-        let g = two_files(
+        let stated = two_files_stated(
             &dataset_node("[]", Some("acme"), Some("0.1.0")),
             &dataset_node("[]", Some("catalog"), Some("0.2.0")),
         );
 
         assert_eq!(
-            g.stated_graphs().unwrap(),
+            stated.unwrap(),
             BTreeSet::from([stating("acme", "0.1.0"), stating("catalog", "0.2.0")])
         );
     }
@@ -496,24 +632,77 @@ mod tests {
     #[test]
     fn files_naming_one_dataset_at_two_versions_are_refused() {
         // Naming that dataset's versions, not the others the files state.
-        let g = two_files(
+        let m = refused(two_files_stated(
             &format!(
                 "{} {}",
                 dataset_node("[]", Some("worked-example"), Some("0.2.1")),
                 dataset_node("[]", Some("bystander"), Some("1.0"))
             ),
             &dataset_node("[]", Some("worked-example"), Some("9.9.9")),
-        );
+        ));
 
-        match g.stated_graphs() {
-            Err(Error::Graph(m)) => {
-                for named in ["worked-example", "0.2.1", "9.9.9"] {
-                    assert!(m.contains(named), "{named} in {m}");
-                }
-                assert!(!m.contains("bystander"), "{m}");
-            }
-            other => panic!("expected Graph, got {other:?}"),
+        // Each file by its path, since two may share a name.
+        for named in [
+            "worked-example",
+            "one/records.ttl",
+            "0.2.1",
+            "two/more.ttl",
+            "9.9.9",
+        ] {
+            assert!(m.contains(named), "{named} in {m}");
         }
+        assert!(!m.contains("bystander"), "{m}");
+    }
+
+    #[test]
+    fn text_naming_one_dataset_at_two_versions_is_refused_naming_them() {
+        // Loaded from text there is no file to name, only the versions.
+        let m = refused(stated(&format!(
+            "{} {}",
+            dataset_node("[]", Some("worked-example"), Some("0.2.1")),
+            dataset_node("[]", Some("worked-example"), Some("9.9.9"))
+        )));
+
+        assert!(m.contains("0.2.1") && m.contains("9.9.9"), "{m}");
+    }
+
+    #[test]
+    fn each_file_is_named_with_the_datasets_it_alone_states() {
+        // By name, apart from its directory. The second states nothing,
+        // and is not given what the first states.
+        let g = two_files(&dataset_node("[]", Some("acme"), Some("0.1.0")), "").unwrap();
+
+        let files: Vec<(&str, Vec<&Graph>)> = g
+            .files()
+            .iter()
+            .map(|f| (f.name.as_str(), f.graphs.iter().collect()))
+            .collect();
+
+        assert_eq!(
+            files,
+            [
+                ("records.ttl", vec![&stating("acme", "0.1.0")]),
+                ("more.ttl", vec![])
+            ]
+        );
+    }
+
+    #[test]
+    fn no_files_load_as_a_graph_that_holds_and_states_nothing() {
+        let g = Baseline::from_paths(Vec::<&Path>::new()).unwrap();
+
+        assert_eq!((g.files(), g.stated_graphs()), (&[][..], &BTreeSet::new()));
+        assert!(
+            g.retrieve("q", "Tell me about Alpha.", 1)
+                .unwrap()
+                .retrieved
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_graph_loaded_from_text_names_no_file() {
+        assert_eq!(graph("").files(), []);
     }
 
     #[test]
@@ -524,26 +713,19 @@ mod tests {
             "ex:survey a dcat:Dataset ; dcterms:identifier \"doi\", \"slug\" .",
             "ex:alpha ex:holds [ a dcat:Dataset ; dcterms:identifier \"doi\", \"slug\" ] .",
         ] {
-            assert_eq!(
-                graph(record).stated_graphs().unwrap(),
-                BTreeSet::new(),
-                "{record}"
-            );
+            assert_eq!(stated(record).unwrap(), BTreeSet::new(), "{record}");
         }
     }
 
     #[test]
     fn a_dataset_node_with_two_names_is_refused() {
         // Read as two datasets, it would state one it never held.
-        let g = graph(
+        let m = refused(stated(
             "[] a dcat:Dataset ; dcterms:identifier \"acme\", \"catalog\" ;
                 dcat:version \"0.1.0\" .",
-        );
+        ));
 
-        match g.stated_graphs() {
-            Err(Error::Graph(m)) => assert!(m.contains("acme") && m.contains("catalog"), "{m}"),
-            other => panic!("expected Graph, got {other:?}"),
-        }
+        assert!(m.contains("acme") && m.contains("catalog"), "{m}");
     }
 
     #[test]
@@ -552,23 +734,21 @@ mod tests {
         // beside the graph's own statement: only the statement counts.
         let record = "ex:alpha ex:holds [ a dcat:Dataset ] .";
         let own = dataset_node("[]", Some("worked-example"), Some("0.2.1"));
-        assert_eq!(graph(record).stated_graphs().unwrap(), BTreeSet::new());
+        assert_eq!(stated(record).unwrap(), BTreeSet::new());
         assert_eq!(
-            graph(&format!("{record} {own}")).stated_graphs().unwrap(),
+            stated(&format!("{record} {own}")).unwrap(),
             BTreeSet::from([stating("worked-example", "0.2.1")])
         );
     }
 
     #[test]
     fn a_dataset_node_with_two_versions_is_refused() {
-        let g = graph(
+        let m = refused(stated(
             "[] a dcat:Dataset ; dcterms:identifier \"worked-example\" ;
                 dcat:version \"0.2.1\", \"1.0\" .",
-        );
-        match g.stated_graphs() {
-            Err(Error::Graph(m)) => assert!(m.contains("0.2.1") && m.contains("1.0"), "{m}"),
-            other => panic!("expected Graph, got {other:?}"),
-        }
+        ));
+
+        assert!(m.contains("0.2.1") && m.contains("1.0"), "{m}");
     }
 
     #[test]
@@ -578,13 +758,11 @@ mod tests {
             (r#""", "acme""#, r#""0.1.0""#),
             (r#""acme""#, r#""0.1.0", """#),
         ] {
-            let g = graph(&format!(
+            let m = refused(stated(&format!(
                 "[] a dcat:Dataset ; dcterms:identifier {identifier} ; dcat:version {version} ."
-            ));
-            match g.stated_graphs() {
-                Err(Error::Graph(m)) => assert!(m.contains("more than one"), "{m}"),
-                other => panic!("{identifier} {version}: expected Graph, got {other:?}"),
-            }
+            )));
+
+            assert!(m.contains("more than one"), "{identifier} {version}: {m}");
         }
     }
 
@@ -600,16 +778,14 @@ mod tests {
                 "no dcterms:identifier",
             ),
         ] {
-            let g = graph(&format!(
+            let m = refused(stated(&format!(
                 "[] a dcat:Dataset ; dcterms:identifier {identifier} ; dcat:version \"0.1.0\" ."
-            ));
-            match g.stated_graphs() {
-                Err(Error::Graph(m)) => assert!(
-                    m.contains(said) && !m.contains(unsaid) && !m.contains("no dcterms:identifier"),
-                    "{identifier}: {m}"
-                ),
-                other => panic!("{identifier}: expected Graph, got {other:?}"),
-            }
+            )));
+
+            assert!(
+                m.contains(said) && !m.contains(unsaid) && !m.contains("no dcterms:identifier"),
+                "{identifier}: {m}"
+            );
         }
     }
 
@@ -620,12 +796,10 @@ mod tests {
             (None, Some("0.2.1"), "dcterms:identifier"),
             (Some("worked-example"), None, "dcat:version"),
         ] {
-            let g = graph(&dataset_node("[]", identifier, version));
-            match g.stated_graphs() {
-                // Not read as a node with two values for it.
-                Err(Error::Graph(m)) => assert!(m.contains(&format!("no {lacking}")), "{m}"),
-                other => panic!("lacking {lacking}: expected Graph, got {other:?}"),
-            }
+            let m = refused(stated(&dataset_node("[]", identifier, version)));
+
+            // Not read as a node with two values for it.
+            assert!(m.contains(&format!("no {lacking}")), "{m}");
         }
     }
 

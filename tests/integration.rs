@@ -2,7 +2,10 @@
 
 use std::collections::BTreeSet;
 
-use cqa_grader::{Allowed, AnswerKind, Baseline, Benchmark, CheckName, Order, Outcome, grade};
+use cqa_grader::{
+    Allowed, AnswerKind, Baseline, Benchmark, CheckName, Error, Graph, GraphFile, Order, Outcome,
+    grade,
+};
 
 mod common;
 
@@ -20,7 +23,48 @@ fn wines_graph_states_its_benchmarks_target() {
     // The CLI tests that run the baseline over wine.ttl with no flags rely
     // on this, so a fixture regen that moves one off the other fails here.
     let (benchmark, baseline) = wine();
-    assert_eq!(baseline.stated_graphs().unwrap(), benchmark.target_datasets);
+    assert_eq!(*baseline.stated_graphs(), benchmark.target_datasets);
+}
+
+#[test]
+fn the_baselines_trace_names_the_file_it_loaded_with_its_digest() {
+    let benchmark = common::wine_benchmark();
+    let path = common::fixture_path("wine.ttl");
+    let baseline = Baseline::from_paths([&path]).unwrap();
+
+    let trace = baseline
+        .run(&benchmark, benchmark.target_datasets.clone(), 1)
+        .unwrap();
+
+    let bytes = std::fs::read(&path).unwrap();
+    assert_eq!(
+        trace.files,
+        [GraphFile::new(
+            "wine.ttl",
+            &bytes,
+            benchmark.target_datasets.clone()
+        )]
+    );
+}
+
+#[test]
+fn a_run_over_graphs_its_files_do_not_state_is_refused() {
+    // Its trace would name a file stating a dataset its `graphs` leave out,
+    // which is not a trace this crate writes or grades.
+    let benchmark = common::wine_benchmark();
+    let baseline = Baseline::from_paths([common::fixture_path("wine.ttl")]).unwrap();
+    let elsewhere = Graph {
+        dataset: "elsewhere".into(),
+        dataset_version: "1".into(),
+    };
+
+    let run = baseline.run(&benchmark, [elsewhere].into(), 1);
+
+    let refused = run.map(|trace| trace.graphs);
+    assert!(
+        matches!(&refused, Err(Error::Trace(m)) if m.contains("\"wine.ttl\"")),
+        "{refused:?}"
+    );
 }
 
 #[test]
