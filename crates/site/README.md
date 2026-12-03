@@ -46,9 +46,9 @@ cargo theoria serve
 ```
 
 A [theoria](https://github.com/padamson/theoria) gallery of pyle's
-components under the site's theme and prefix, at `http://localhost:8081`,
-rebuilt on every source edit: the way to look at a change to
-`theme::THEME`, or at a pyle bump, before it reaches the page.
+components under the site's theme and prefix, in Cabin from `brand/`, at
+`http://localhost:8081`, rebuilt on every source edit: the way to look at
+a change to `theme::THEME`, or at a pyle bump, before it reaches the page.
 `cargo theoria` builds the CLI from `tools/gallery`, at the theoria commit
 `Cargo.lock` holds, so it always matches the stories; `cargo theoria
 build` writes the gallery without serving it, as CI does.

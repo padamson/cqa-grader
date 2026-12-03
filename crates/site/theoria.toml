@@ -6,3 +6,7 @@ crate = "cqa-grader-site"
 path = "."
 aggregator = "cqa_grader_site::all_stories"
 features = ["stories"]
+# Cabin, the theme's font: declared by the brand stylesheet, which finds
+# its files in fonts/ beside it, as on the site.
+stylesheets = ["../../brand/wordmark.css"]
+copy-dirs = ["../../brand/fonts"]

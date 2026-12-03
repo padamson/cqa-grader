@@ -1294,9 +1294,9 @@ checksum = "007d8adb5ddab6f8e3f491ac63566a7d5002cc7ed73901f72057943fa71ae1ae"
 [[package]]
 name = "pyle"
 version = "0.1.0"
-source = "git+https://github.com/padamson/pyle?rev=9273fa262338e0d6cbbb976f7ce8b7d16ced1a67#9273fa262338e0d6cbbb976f7ce8b7d16ced1a67"
+source = "git+https://github.com/padamson/pyle?rev=59e26d88e202147b467c4a50d02ecffb3d22dcc9#59e26d88e202147b467c4a50d02ecffb3d22dcc9"
 dependencies = [
- "gloo-net 0.6.0",
+ "gloo-net 0.8.0",
  "leptos",
  "pyle-core",
  "theoria",
@@ -1305,7 +1305,7 @@ dependencies = [
 [[package]]
 name = "pyle-core"
 version = "0.1.0"
-source = "git+https://github.com/padamson/pyle?rev=9273fa262338e0d6cbbb976f7ce8b7d16ced1a67#9273fa262338e0d6cbbb976f7ce8b7d16ced1a67"
+source = "git+https://github.com/padamson/pyle?rev=59e26d88e202147b467c4a50d02ecffb3d22dcc9#59e26d88e202147b467c4a50d02ecffb3d22dcc9"
 dependencies = [
  "serde",
 ]
@@ -1757,7 +1757,7 @@ dependencies = [
 [[package]]
 name = "theoria"
 version = "0.1.0"
-source = "git+https://github.com/padamson/theoria?branch=main#7933cc78a3db2e339a1ef11688d78baa89159cc0"
+source = "git+https://github.com/padamson/theoria?branch=main#294a774aca854a93650e57d0254c23c14993c689"
 dependencies = [
  "form_urlencoded",
  "js-sys",
@@ -1771,7 +1771,7 @@ dependencies = [
 [[package]]
 name = "theoria-cli"
 version = "0.1.0"
-source = "git+https://github.com/padamson/theoria?branch=main#7933cc78a3db2e339a1ef11688d78baa89159cc0"
+source = "git+https://github.com/padamson/theoria?branch=main#294a774aca854a93650e57d0254c23c14993c689"
 dependencies = [
  "anyhow",
  "clap",
@@ -1782,7 +1782,7 @@ dependencies = [
 [[package]]
 name = "theoria-macros"
 version = "0.1.0"
-source = "git+https://github.com/padamson/theoria?branch=main#7933cc78a3db2e339a1ef11688d78baa89159cc0"
+source = "git+https://github.com/padamson/theoria?branch=main#294a774aca854a93650e57d0254c23c14993c689"
 dependencies = [
  "proc-macro2",
  "quote",
