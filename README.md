@@ -321,6 +321,12 @@ which is the point: every record an answer needs can be found by lookup
 alone, and a retriever that cannot beat those numbers has not added
 anything.
 
+panschema writes a record's `rdfs:label` only where the schema maps a
+slot to it, so a schema whose benchmark is graded with the baseline maps
+its naming slot (`name: {slot_uri: rdfs:label}`, with `rdfs` among its
+prefixes). A graph file whose records carry no label is refused with exit
+code 2, since the baseline could link no question to them.
+
 `--hops` sets how many rounds of one-hop lookup it makes. Raising it
 reaches anchors further out, and retrieves more of the graph to do it, so
 on a benchmark with a `retrieval_budget` the extra rounds show up as

@@ -91,12 +91,14 @@ impl Baseline {
     }
 
     /// Load a graph from Turtle text. Records are whatever is declared an
-    /// `owl:NamedIndividual` with an `rdfs:label`, which is how panschema
-    /// emits instance data.
+    /// `owl:NamedIndividual` with an `rdfs:label`. panschema writes the
+    /// label only where the schema maps a slot to it
+    /// (`slot_uri: rdfs:label`).
     ///
     /// Fails with [`Error::Graph`] when what the text states about the
     /// datasets it holds cannot be read (see
-    /// [`stated_graphs`](Self::stated_graphs)).
+    /// [`stated_graphs`](Self::stated_graphs)), or when it holds records
+    /// and none has a label.
     pub fn from_turtle(turtle: &str) -> Result<Self> {
         let mut loading = Loading::default();
         loading.add(turtle)?;
@@ -123,6 +125,7 @@ impl Loading {
         // from the text loaded before it.
         let own = load_turtle(turtle)?;
         let stated = stated_in(&own)?;
+        refuse_unlabelled(&own)?;
         match &self.store {
             Some(graph) => copy(&own, graph)?,
             None => self.store = Some(own),
@@ -219,6 +222,39 @@ impl Loading {
             files: files.into_iter().map(|(_, file)| file).collect(),
         })
     }
+}
+
+/// Refuse a store whose records carry no `rdfs:label`, since the
+/// baseline could link no question to one of them.
+fn refuse_unlabelled(store: &Store) -> Result<()> {
+    // An enum's values are individuals that panschema labels whether or
+    // not the schema maps a slot to rdfs:label, so they are not counted.
+    let rows = select(
+        store,
+        "PREFIX owl: <http://www.w3.org/2002/07/owl#>
+         PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+         PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+         SELECT (COUNT(DISTINCT ?s) AS ?records) (COUNT(?label) AS ?labels)
+         WHERE {
+           ?s a owl:NamedIndividual .
+           FILTER(isIRI(?s))
+           FILTER NOT EXISTS { ?enum owl:oneOf/rdf:rest*/rdf:first ?s }
+           OPTIONAL { ?s rdfs:label ?label }
+         }",
+    )?;
+    // An aggregate with no GROUP BY gives exactly one row.
+    let Some(row) = rows.first() else {
+        return Ok(());
+    };
+    let records = row.require("records")?;
+    if records != "0" && row.require("labels")? == "0" {
+        return Err(Error::Graph(format!(
+            "none of the {records} records it holds carries an rdfs:label, so no \
+             question links to one; map the schema's naming slot to it \
+             (slot_uri: rdfs:label)"
+        )));
+    }
+    Ok(())
 }
 
 /// The datasets a store holding one Turtle text states it holds: one per
@@ -807,6 +843,86 @@ mod tests {
     fn words_under_four_letters_never_link() {
         let a = graph("").retrieve("q", "Is red good?", 0).unwrap();
         assert_eq!(a.retrieved, BTreeSet::new());
+    }
+
+    /// An enumeration with two labelled values, as panschema writes one.
+    const LABELLED_ENUM: &str = "ex:Body a owl:Class ; owl:oneOf ( ex:full ex:light ) .
+         ex:full a owl:NamedIndividual, ex:Body ; rdfs:label \"full\" .
+         ex:light a owl:NamedIndividual, ex:Body ; rdfs:label \"light\" .";
+
+    /// A graph of the records in `triples` alone, without [`RECORDS`].
+    fn only(triples: &str) -> Result<Baseline> {
+        Baseline::from_turtle(&format!("{PREFIXES} {triples}"))
+    }
+
+    /// What [`only`] states it holds.
+    fn only_stated(triples: &str) -> Result<BTreeSet<Graph>> {
+        only(triples).map(|b| b.stated_graphs().clone())
+    }
+
+    #[test]
+    fn records_with_no_label_are_refused_naming_the_mapping() {
+        // panschema stopped writing rdfs:label on records (its 4bc0b77), so
+        // such a graph linked nothing and graded as wrong answers.
+        let m = refused(only_stated(
+            "ex:alpha a owl:NamedIndividual ; ex:name \"Alpha\" .",
+        ));
+
+        assert!(m.contains("slot_uri: rdfs:label"), "{m}");
+    }
+
+    #[test]
+    fn an_enums_labels_do_not_cover_unlabelled_records() {
+        // panschema labels an enum's values whatever the schema maps.
+        let m = refused(only_stated(&format!(
+            "{LABELLED_ENUM} ex:alpha a owl:NamedIndividual ; ex:name \"Alpha\" ."
+        )));
+
+        assert!(m.contains("slot_uri: rdfs:label"), "{m}");
+    }
+
+    #[test]
+    fn a_labelled_blank_node_does_not_cover_unlabelled_records() {
+        let m = refused(only_stated(
+            "[ a owl:NamedIndividual ; rdfs:label \"Xray\" ] .
+             ex:alpha a owl:NamedIndividual ; ex:name \"Alpha\" .",
+        ));
+
+        assert!(m.contains("slot_uri: rdfs:label"), "{m}");
+    }
+
+    #[test]
+    fn a_file_of_unlabelled_records_is_refused_beside_a_labelled_one() {
+        let m = refused(two_files_stated(
+            "",
+            "ex:zulu a owl:NamedIndividual ; ex:name \"Zulu\" .",
+        ));
+
+        assert!(m.contains("slot_uri: rdfs:label"), "{m}");
+    }
+
+    #[test]
+    fn one_labelled_record_is_enough_to_link_by() {
+        let a = only(
+            "ex:alpha a owl:NamedIndividual ; rdfs:label \"Alpha\" .
+             ex:bravo a owl:NamedIndividual ; ex:name \"Bravo\" .",
+        )
+        .unwrap()
+        .retrieve("q", "Tell me about Alpha.", 0)
+        .unwrap();
+
+        assert_eq!(
+            a.retrieved,
+            BTreeSet::from(["http://example.org/alpha".to_string()])
+        );
+    }
+
+    #[test]
+    fn a_graph_with_no_records_is_not_refused() {
+        // Nothing to label, so nothing is missing a label.
+        let loaded = only_stated("ex:Wine a owl:Class ; rdfs:label \"Wine\" .");
+
+        assert!(loaded.is_ok(), "{loaded:?}");
     }
 
     #[test]

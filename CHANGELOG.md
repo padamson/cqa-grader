@@ -88,7 +88,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - The naive baseline retriever (`Baseline`): label linking, one-hop SPARQL
   lookup, cites everything. It never asserts absence, since which records
   a negative is about is in the key, not the question; it passes every
-  question in wine's benchmark but the closed-world negative.
+  question in wine's benchmark but the closed-world negative. It links
+  through `rdfs:label`, which panschema writes on a record only where the
+  schema maps the naming slot to it (`slot_uri: rdfs:label`), so a graph
+  file whose records carry no label is refused with exit code 2 rather
+  than graded as wrong answers.
 - CLI: `cqa-grader grade`, `cqa-grader baseline`, `cqa-grader trace-schema`.
 - `grade --baseline` grades the baseline in one run: it runs the baseline
   over `--graph` and grades its trace, so a benchmark's CI carries no
