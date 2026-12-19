@@ -26,7 +26,10 @@ benchmark's CI has something to grade.
   `--target wasm32-unknown-unknown`). `crates/site/preview.sh` serves it
   with hot reload, and `cargo theoria serve` (from `crates/site`) serves
   the gallery of pyle's components under the site's theme.
-  `public/roadmap.json` is the roadmap. Each Now and Next item
+  `.github/workflows/pages.yml` builds it on every push and pull request,
+  and deploys `main` as `/cqa-grader/dev/` with pyle's deploy action, at
+  the site's pyle commit (a site test holds the two together, so move
+  both in one commit). `public/roadmap.json` is the roadmap. Each Now and Next item
   lists acceptance criteria, each naming its proving test as
   `<path>::<function>`; a test fails if a done item names a test that
   does not exist. Move an item in the commit that does its work.
@@ -159,7 +162,9 @@ required checks in `main`'s branch protection (after adding, renaming or
 removing a job that gates a merge), the "release tags" ruleset and the
 `release` environment's deployment policies (after a change to
 `release.yml`'s tags), the merge App's installation on this repo and its
-key, Dependabot malware alerts, and the crate's Trusted Publisher.
+key, Dependabot malware alerts, the crate's Trusted Publisher, and the
+Pages source (once, after the first deploy makes `gh-pages`: Settings →
+Pages → Deploy from a branch → `gh-pages`, `/ (root)`).
 
 **By eye:**
 
@@ -184,6 +189,9 @@ V&V sense and is not used here.
 4. Push the commit, `git push origin main`, and wait for Test and Security
    & Quality to pass on it.
 5. Tag and push the tag: `git tag vX.Y.Z`, then `git push origin vX.Y.Z`
+6. Once Release is green on the tag, deploy the site's snapshot for it:
+   `gh workflow run pages.yml --ref vX.Y.Z` (it serves at
+   `/cqa-grader/vX.Y.Z/`, and the root redirect moves to it)
 
 The tag runs `release.yml`. It refuses a commit that is not on `main`,
 checks the tag against `Cargo.toml` and the CHANGELOG, and runs the semver

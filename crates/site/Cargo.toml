@@ -23,12 +23,13 @@ members = ["tools/gallery"]
 leptos = { version = "0.8", features = ["csr"] }
 # The version switcher and its styles. Taken from git, pinned to a commit;
 # pyle is not on crates.io. `version` keeps cargo deny from reading the
-# git dependency as a wildcard. pyle's MSRV sets this crate's.
+# git dependency as a wildcard. pyle's MSRV sets this crate's. pages.yml
+# deploys with pyle's action at the same commit; a test holds them together.
 pyle = { version = "0.1", git = "https://github.com/padamson/pyle", rev = "59e26d88e202147b467c4a50d02ecffb3d22dcc9", features = ["csr"] }
 # Only for the gallery (the `stories` feature), never in the site's build.
 # The same `git` and `branch` as pyle's own, so the two lock to one commit:
 # a `rev` here would be a second source and a second theoria. Cargo.lock
-# holds the commit, Dependabot's git group moves it with pyle's, and CI's
+# holds the commit, Dependabot's git group moves it, and CI's
 # gallery build fails a theoria that pyle's stories no longer build on.
 theoria = { version = "0.1", git = "https://github.com/padamson/theoria", branch = "main", optional = true }
 # Fetch versions.json and main's roadmap at runtime, so a deployed snapshot

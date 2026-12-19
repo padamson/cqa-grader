@@ -27,6 +27,10 @@ updates:
       semver-major-days: 14
       semver-minor-days: 7
       semver-patch-days: 3
+    # Moves by hand, with pyle's deploy action in pages.yml.
+    ignore:
+      - dependency-name: "pyle"
+      - dependency-name: "pyle-core"
     # Grouping keeps the weekly run to as few PRs as possible. Every cargo PR
     # edits Cargo.lock, so two open cargo PRs conflict the moment one merges
     # and the second must rebase and re-run CI; with N PRs the auto-merge
@@ -39,8 +43,6 @@ updates:
       # would open a PR of its own.
       git-dependencies:
         patterns:
-          - "pyle"
-          - "pyle-core"
           - "theoria"
           - "theoria-cli"
           - "theoria-macros"
@@ -81,6 +83,9 @@ updates:
           - "*"
         exclude-patterns:
           - "actions/create-github-app-token"
+    # Moves by hand, with the site's pyle crates (see pages.yml).
+    ignore:
+      - dependency-name: "padamson/pyle*"
 
   # cargo-lockpatrol's hook rev in .pre-commit-config.yaml. Its action pin
   # moves in the actions PR above and its hook rev in this one, so the

@@ -6,7 +6,8 @@
 # one, so any other refuses to run and names the install line. CI installs
 # from this pin (the padamson/asbuilt action reads it). A bump is this line,
 # the hook's `rev` in .pre-commit-config.yaml, the action's SHA in
-# .github/workflows/test.yml, and a re-survey, all in one commit.
+# .github/workflows/test.yml and pages.yml, and a re-survey, all in one
+# commit.
 asbuilt = "0.4.0"
 
 [output]

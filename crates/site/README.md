@@ -1,14 +1,14 @@
 # cqa-grader-site
 
-The landing page for `cqa-grader`, to be served at
+The landing page for `cqa-grader`, served at
 [padamson.github.io/cqa-grader](https://padamson.github.io/cqa-grader/). A
 Leptos CSR app (client-side, compiled to WebAssembly) built with
 [Trunk](https://trunkrs.dev), styled with Tailwind CSS v4 in the brand's
 board palette, and deployed to GitHub Pages as versioned snapshots
 (`/cqa-grader/dev/` from main, `/cqa-grader/vX.Y.Z/` per release). The
 version switcher is [pyle](https://github.com/padamson/pyle)'s, taken from
-git at a pinned commit, and the deploy will put each snapshot in place with
-pyle's `pyle add`.
+git at a pinned commit, and `.github/workflows/pages.yml` puts each
+snapshot in place with pyle's deploy action, at that commit.
 
 This crate has its own `[workspace]`, so the root crate's cargo commands
 and supply chain are unaffected. Run cargo commands here with

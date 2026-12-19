@@ -1,0 +1,125 @@
+name: Pages
+
+# Builds the landing site and deploys it with pyle's action to gh-pages,
+# which GitHub Pages serves at https://padamson.github.io/cqa-grader/:
+#   - a push to main                    -> /cqa-grader/dev/
+#   - a dispatch on a release tag       -> /cqa-grader/vX.Y.Z/ (the release
+#     process in CLAUDE.md runs `gh workflow run pages.yml --ref vX.Y.Z`)
+#   - a pull request, or a dispatch on any other ref -> built, deployed nowhere
+# The action also rewrites versions.json, which the version switcher reads,
+# and the root redirect to the latest release.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run of a ref at a time, so an older dev build cannot deploy last. One
+# group per ref, so a dev push cannot cancel a pending release deploy (the
+# header of pyle's deploy/action.yml); a pull request deploys nothing, so a
+# newer push to it cancels the older run.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      snapshot: ${{ steps.snapshot.outputs.snapshot }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # SITE_VERSION is the snapshot without its `v`, which pyle reads.
+      - name: Choose the snapshot
+        id: snapshot
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/main) snapshot=dev ;;
+            refs/tags/v[0-9]*) snapshot=$GITHUB_REF_NAME ;;
+            *) snapshot= ;;
+          esac
+          name=${snapshot:-dev}
+          {
+            echo "snapshot=$snapshot"
+            echo "site-version=${name#v}"
+            echo "public-url=/cqa-grader/$name/"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: pages
+          workspaces: crates/site
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install Trunk
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: trunk
+          fallback: none
+
+      # The Architecture section, from the release asbuilt.toml pins, as
+      # preview.sh writes it. `docs` refuses a stale model.
+      - name: Write the architecture section
+        uses: padamson/asbuilt@490c44ca7324493182f6c907a09315ca768ce416 # v0.4.0
+        with:
+          command: docs -o crates/site/public/architecture
+
+      - name: Build for ${{ steps.snapshot.outputs.public-url }}
+        working-directory: crates/site
+        env:
+          SITE_VERSION: ${{ steps.snapshot.outputs.site-version }}
+          PUBLIC_URL: ${{ steps.snapshot.outputs.public-url }}
+        run: trunk build --release --public-url "$PUBLIC_URL"
+
+      - name: Keep the build for the deploy
+        if: steps.snapshot.outputs.snapshot != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: site
+          path: crates/site/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  # Only this job can write, and it runs none of the site's build code.
+  deploy:
+    name: Deploy ${{ needs.build.outputs.snapshot }}
+    needs: build
+    if: needs.build.outputs.snapshot != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # push to gh-pages
+    steps:
+      # With its credentials: the deploy action pushes with them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: site
+          path: ${{ runner.temp }}/site
+
+      # At the commit Cargo.lock holds for the site's pyle crates, so
+      # versions.json is written by the pyle that reads it. A site test holds
+      # them together, and both move by hand (dependabot.yml).
+      - name: Deploy the snapshot
+        uses: padamson/pyle/deploy@59e26d88e202147b467c4a50d02ecffb3d22dcc9
+        with:
+          build: ${{ runner.temp }}/site
+          snapshot: ${{ needs.build.outputs.snapshot }}
