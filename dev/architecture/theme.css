@@ -1,0 +1,104 @@
+/* Diagram colors for the asbuilt docs pages, generated from [theme].
+   Group boxes, edges and labels follow the page tokens, and so does
+   each diagram's legend, styled here so a figure embedded with this
+   file alone has it; a host stylesheet linked after this one can
+   restate any variable. */
+:root {
+  --c4-edge: color-mix(in srgb, var(--fg) 45%, var(--bg));
+  --c4-edge-text: var(--muted);
+  --c4-label-bg: color-mix(in srgb, var(--bg) 88%, transparent);
+  --c4-group-fill-mix: 7%;
+  --c4-group-stroke-mix: 20%;
+  --c4-bin-fill: #f3d9d4;
+  --c4-bin-stroke: #cdb7b3;
+  --c4-bin-text: #221e1e;
+  --c4-bin-muted: #4c4442;
+  --c4-component-fill: #ffffff;
+  --c4-component-stroke: #d8d8d8;
+  --c4-component-text: #242424;
+  --c4-component-muted: #505050;
+  --c4-container-fill: #c0392b;
+  --c4-container-stroke: #cb5b4f;
+  --c4-container-text: #fbf3f2;
+  --c4-container-muted: #efceca;
+  --c4-tests-fill: #eef1f5;
+  --c4-tests-stroke: #c9cccf;
+  --c4-tests-text: #212222;
+  --c4-tests-muted: #4a4b4c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --c4-group-fill-mix: 22%;
+    --c4-group-stroke-mix: 40%;
+    --c4-bin-fill: #4a3f1f;
+    --c4-bin-stroke: #695f45;
+    --c4-bin-text: #f4f3f2;
+    --c4-bin-muted: #d2cfc7;
+    --c4-component-fill: #243832;
+    --c4-component-stroke: #495a55;
+    --c4-component-text: #f2f3f3;
+    --c4-component-muted: #c9cecc;
+    --c4-container-fill: #3a554c;
+    --c4-container-stroke: #5b726a;
+    --c4-container-text: #f3f5f4;
+    --c4-container-muted: #ced5d3;
+    --c4-tests-fill: #1f2f29;
+    --c4-tests-stroke: #45524d;
+    --c4-tests-text: #f2f3f2;
+    --c4-tests-muted: #c7cbca;
+  }
+}
+:root[data-theme="dark"] {
+  --c4-group-fill-mix: 22%;
+  --c4-group-stroke-mix: 40%;
+  --c4-bin-fill: #4a3f1f;
+  --c4-bin-stroke: #695f45;
+  --c4-bin-text: #f4f3f2;
+  --c4-bin-muted: #d2cfc7;
+  --c4-component-fill: #243832;
+  --c4-component-stroke: #495a55;
+  --c4-component-text: #f2f3f3;
+  --c4-component-muted: #c9cecc;
+  --c4-container-fill: #3a554c;
+  --c4-container-stroke: #5b726a;
+  --c4-container-text: #f3f5f4;
+  --c4-container-muted: #ced5d3;
+  --c4-tests-fill: #1f2f29;
+  --c4-tests-stroke: #45524d;
+  --c4-tests-text: #f2f3f2;
+  --c4-tests-muted: #c7cbca;
+}
+svg.c4 { display: block; width: 100%; height: auto; }
+svg.c4 .cluster text { fill: var(--muted); fill-opacity: 1; }
+svg.c4 .edge path { stroke: var(--c4-edge); }
+svg.c4 .edge :is(polygon, ellipse):not(.c4-label-bg):not([fill="none"]) { fill: var(--c4-edge); stroke: var(--c4-edge); }
+svg.c4 .edge :is(polygon, ellipse)[fill="none"] { stroke: var(--c4-edge); }
+svg.c4 .edge .c4-label-bg { fill: var(--c4-label-bg); fill-opacity: 1; }
+svg.c4 .edge text { fill: var(--c4-edge-text); }
+.legend ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin: 0.4rem 0 0; padding: 0; font-size: 0.8em; color: var(--muted); }
+.legend li { display: inline-flex; align-items: center; gap: 0.35em; }
+.legend-swatch { display: inline-block; width: 0.9em; height: 0.9em; border: 1px solid var(--rule); border-radius: 2px; }
+.legend-line { width: 2.25em; height: 0.75em; overflow: visible; }
+.legend-line line { stroke: var(--c4-edge); stroke-width: 1.5; stroke-linecap: round; }
+.legend-line :is(polygon, circle):not([fill="none"]) { fill: var(--c4-edge); stroke: var(--c4-edge); }
+.legend-line :is(polygon, circle)[fill="none"] { stroke: var(--c4-edge); stroke-width: 1.2; }
+svg.c4 .node.c4-k-bin > :is(polygon, path, ellipse, polyline) { fill: var(--c4-bin-fill); stroke: var(--c4-bin-stroke); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+svg.c4 .node.c4-k-bin text { fill: var(--c4-bin-text); }
+svg.c4 .node.c4-k-bin text.c4-muted { fill: var(--c4-bin-muted); }
+svg.c4 .cluster.c4-k-bin > :is(polygon, path) { fill: color-mix(in srgb, var(--c4-bin-fill) var(--c4-group-fill-mix), var(--bg)); stroke: color-mix(in srgb, var(--c4-bin-fill) var(--c4-group-stroke-mix), var(--bg)); }
+.legend-swatch.c4-k-bin { background: var(--c4-bin-fill); border-color: var(--c4-bin-stroke); }
+svg.c4 .node.c4-k-component > :is(polygon, path, ellipse, polyline) { fill: var(--c4-component-fill); stroke: var(--c4-component-stroke); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+svg.c4 .node.c4-k-component text { fill: var(--c4-component-text); }
+svg.c4 .node.c4-k-component text.c4-muted { fill: var(--c4-component-muted); }
+svg.c4 .cluster.c4-k-component > :is(polygon, path) { fill: color-mix(in srgb, var(--c4-component-fill) var(--c4-group-fill-mix), var(--bg)); stroke: color-mix(in srgb, var(--c4-component-fill) var(--c4-group-stroke-mix), var(--bg)); }
+.legend-swatch.c4-k-component { background: var(--c4-component-fill); border-color: var(--c4-component-stroke); }
+svg.c4 .node.c4-k-container > :is(polygon, path, ellipse, polyline) { fill: var(--c4-container-fill); stroke: var(--c4-container-stroke); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+svg.c4 .node.c4-k-container text { fill: var(--c4-container-text); }
+svg.c4 .node.c4-k-container text.c4-muted { fill: var(--c4-container-muted); }
+svg.c4 .cluster.c4-k-container > :is(polygon, path) { fill: color-mix(in srgb, var(--c4-container-fill) var(--c4-group-fill-mix), var(--bg)); stroke: color-mix(in srgb, var(--c4-container-fill) var(--c4-group-stroke-mix), var(--bg)); }
+.legend-swatch.c4-k-container { background: var(--c4-container-fill); border-color: var(--c4-container-stroke); }
+svg.c4 .node.c4-k-tests > :is(polygon, path, ellipse, polyline) { fill: var(--c4-tests-fill); stroke: var(--c4-tests-stroke); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+svg.c4 .node.c4-k-tests text { fill: var(--c4-tests-text); }
+svg.c4 .node.c4-k-tests text.c4-muted { fill: var(--c4-tests-muted); }
+svg.c4 .cluster.c4-k-tests > :is(polygon, path) { fill: color-mix(in srgb, var(--c4-tests-fill) var(--c4-group-fill-mix), var(--bg)); stroke: color-mix(in srgb, var(--c4-tests-fill) var(--c4-group-stroke-mix), var(--bg)); }
+.legend-swatch.c4-k-tests { background: var(--c4-tests-fill); border-color: var(--c4-tests-stroke); }

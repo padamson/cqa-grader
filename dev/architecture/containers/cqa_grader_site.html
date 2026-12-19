@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-theme-default="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="asbuilt docs 0.4.0">
+<title>cqa-grader · Architecture · cqa-grader-site</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="../viewer.css">
+<script src="../theme.js"></script>
+<script src="../viewer.js" defer></script>
+<link rel="stylesheet" href="../../architecture.css">
+</head>
+<body>
+<header><div class="bar"><nav class="trail" aria-label="Breadcrumb"><a class="home" href="../../">cqa-grader</a><span class="sep" aria-hidden="true">/</span><a class="site" href="../index.html"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.24 3.21L17.61 1.26L21.97 8.81L18.6 10.76zM3.06 11.38L15.28 4.33L18.15 9.3L5.93 16.36zM1 13.77L3.88 12.1L5.71 15.29L2.84 16.96zM20.65 13.45A10.32 10.32 0 0 1 17.16 18.37L15.06 15.65A6.88 6.88 0 0 0 17.39 12.37zM14.78 19.74A10.32 10.32 0 0 1 6.06 19.34L7.65 16.29A6.88 6.88 0 0 0 13.47 16.57zM17.95 12.13L23 14.59L21.8 17.07L16.75 14.6zM9.67 17.46L7.76 22.74L5.16 21.8L7.09 16.52zM10.36 10.49L11.79 12.97L12.78 12.4L11.35 9.91zM13.31 11.7L18.47 20.64L17.77 21.04L12.61 12.1zM11.62 12.68L16.78 21.61L16.08 22.01L10.92 13.08zM18.07 19.94L18.47 20.64L16.08 22.01L15.68 21.31z"/></svg>Architecture</a></nav><label class="scheme" hidden>Theme <select id="scheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div><nav class="containers" aria-label="Containers"><a href="../containers/cqa_grader.html">cqa-grader</a><span aria-current="page">cqa-grader-site</span><a href="../containers/gallery.html">gallery</a></nav></header>
+<main>
+<h1>cqa-grader-site</h1>
+<p class="meta">library and binary crate · <a href="https://github.com/padamson/cqa-grader/blob/main/crates/site"><code>crates/site</code></a></p>
+<p>The landing page for cqa-grader, and the stories its theoria gallery
+shows. <code>main.rs</code> mounts [<code>App</code>]; <code>theoria.toml</code> names <code>all_stories</code>
+(the <code>stories</code> feature).</p>
+<figure class="view" data-viewer><div class="viewer-bar" hidden><span class="viewer-scale"></span><button type="button" data-viewer-zoom="out" aria-label="Zoom out" title="Zoom out (−)">−</button><button type="button" data-viewer-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button><button type="button" data-viewer-mode="fit" aria-pressed="false">Fit</button><button type="button" data-viewer-mode="one" aria-pressed="false">1:1</button><button type="button" data-viewer-wide aria-pressed="false">Wide</button><button type="button" data-viewer-legend aria-pressed="true">Legend</button><button type="button" data-viewer-full>Fullscreen</button><span class="viewer-hint"></span></div><script type="application/json" class="viewer-edges">{"cqa_grader_site.cqa_grader_site->cqa_grader_site.app":[{"source":"cqa_grader_site.cqa-grader-site","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.cqa_grader_site","target":"cqa_grader_site.app","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","kind":"names","items":["App"],"technology":null}],"cqa_grader_site.app->cqa_grader_site.components":[{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.dogfood_banner","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.dogfood_banner","kind":"uses","items":["DogfoodBanner"],"technology":null},{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.example","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.example","kind":"uses","items":["Example"],"technology":null},{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.features","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.features","kind":"uses","items":["Features"],"technology":null},{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.footer","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.footer","kind":"uses","items":["Footer"],"technology":null},{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.hero","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.hero","kind":"uses","items":["Hero"],"technology":null},{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.how_it_works","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.how_it_works","kind":"uses","items":["HowItWorks"],"technology":null},{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.install","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.install","kind":"uses","items":["Install"],"technology":null},{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.roadmap","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap","kind":"uses","items":["Roadmap"],"technology":null},{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.three_uses","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.three_uses","kind":"uses","items":["ThreeUses"],"technology":null}],"cqa_grader_site.app->cqa_grader_site.theme":[{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.theme","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.theme","kind":"uses","items":["THEME"],"technology":null}],"cqa_grader_site.app->cqa_grader_site.version":[{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.version","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.version","kind":"uses","items":["DEV_NOTICE","current","prefix"],"technology":null}],"cqa_grader_site.components->cqa_grader_site.links":[{"source":"cqa_grader_site.components.dogfood_banner","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.dogfood_banner","target":"cqa_grader_site.links","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.links","kind":"uses","items":["CI_RUNS","ONTOLOGY_TEMPLATE"],"technology":null},{"source":"cqa_grader_site.components.footer","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.footer","target":"cqa_grader_site.links","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.links","kind":"uses","items":["ARCHITECTURE","ASBUILT","CQA_SCHEMA","CRATES_IO","DOCS_RS","GITHUB"],"technology":null},{"source":"cqa_grader_site.components.hero","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.hero","target":"cqa_grader_site.links","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.links","kind":"uses","items":["ARCHITECTURE","CI_BADGE","CQA_SCHEMA","CRATES_IO","DOCS_RS","GITHUB"],"technology":null},{"source":"cqa_grader_site.components.how_it_works","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.how_it_works","target":"cqa_grader_site.links","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.links","kind":"uses","items":["CQA_SCHEMA"],"technology":null},{"source":"cqa_grader_site.components.roadmap","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap","target":"cqa_grader_site.links","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.links","kind":"uses","items":["CHANGELOG","ISSUES","SOURCE"],"technology":null},{"source":"cqa_grader_site.components.three_uses","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.three_uses","target":"cqa_grader_site.links","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.links","kind":"uses","items":["N_AND_M","ONTOLOGY_TEMPLATE"],"technology":null}],"cqa_grader_site.components->cqa_grader_site.roadmap":[{"source":"cqa_grader_site.components.roadmap","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap","target":"cqa_grader_site.roadmap","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.roadmap","kind":"calls","items":["Criterion","Horizon","Item","Roadmap","Status","current_url","roadmap"],"technology":null}],"cqa_grader_site.components->cqa_grader_site.snippets":[{"source":"cqa_grader_site.components.example","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.example","target":"cqa_grader_site.snippets","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.snippets","kind":"uses","items":["snippets"],"technology":null},{"source":"cqa_grader_site.components.features","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.features","target":"cqa_grader_site.snippets","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.snippets","kind":"uses","items":["snippets"],"technology":null},{"source":"cqa_grader_site.components.how_it_works","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.how_it_works","target":"cqa_grader_site.snippets","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.snippets","kind":"uses","items":["snippets"],"technology":null},{"source":"cqa_grader_site.components.install","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.install","target":"cqa_grader_site.snippets","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.snippets","kind":"uses","items":["snippets"],"technology":null}],"cqa_grader_site.components->cqa_grader_site.version":[{"source":"cqa_grader_site.components.footer","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.footer","target":"cqa_grader_site.version","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.version","kind":"calls","items":["is_dev"],"technology":null},{"source":"cqa_grader_site.components.hero","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.hero","target":"cqa_grader_site.version","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.version","kind":"calls","items":["is_dev"],"technology":null},{"source":"cqa_grader_site.components.install","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.install","target":"cqa_grader_site.version","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.version","kind":"calls","items":["is_dev"],"technology":null},{"source":"cqa_grader_site.components.roadmap","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap","target":"cqa_grader_site.version","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.version","kind":"calls","items":["fetch_json","is_dev"],"technology":null}],"cqa_grader_site.roadmap->cqa_grader_site.version":[{"source":"cqa_grader_site.roadmap","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.roadmap","target":"cqa_grader_site.version","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.version","kind":"calls","items":["prefix"],"technology":null}]}</script><div class="viewer-frame" role="group" aria-label="cqa-grader-site: diagram"><svg viewBox="0.00 0.00 1704.00 1630.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="c4" data-view="view_cqa_grader_site" role="img" aria-label="cqa-grader-site">
+<g id="view_cqa_grader_site-graph0" class="graph" transform="scale(1 1) rotate(0) translate(15.05 1615.3)">
+<g id="view_cqa_grader_site-clust1" class="cluster c4-k-container">
+
+<polygon fill="#6a2923" stroke="#500b0e" points="8,-8 8,-1592.25 1666,-1592.25 1666,-8 8,-8"/>
+<text xml:space="preserve" text-anchor="start" x="16" y="-1578.8" font-family="Arial" font-weight="bold" font-size="11.00" fill="#ffffe4" fill-opacity="0.701961">CQA&#45;GRADER&#45;SITE</text>
+</g>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.cqa_grader_site"><g id="view_cqa_grader_site-node1" class="node c4-k-bin">
+<title>cqa_grader_site.cqa-grader-site</title>
+<polygon fill="#f3d9d4" stroke="#cab1ac" stroke-width="0" points="1319.02,-1530.75 998.98,-1530.75 998.98,-1350.75 1319.02,-1350.75 1319.02,-1530.75"/>
+<text xml:space="preserve" text-anchor="start" x="1091.5" y="-1433.62" font-family="Arial" font-size="20.00" fill="#503c38">cqa&#45;grader&#45;site</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.app"><g id="view_cqa_grader_site-node2" class="node c4-k-component">
+<title>cqa_grader_site.app</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="1319.02,-1209 998.98,-1209 998.98,-1029 1319.02,-1029 1319.02,-1209"/>
+<text xml:space="preserve" text-anchor="start" x="1142.12" y="-1111.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">app</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components"><g id="view_cqa_grader_site-node3" class="node c4-k-component">
+<title>cqa_grader_site.components</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="876.02,-887.25 555.98,-887.25 555.98,-707.25 876.02,-707.25 876.02,-887.25"/>
+<text xml:space="preserve" text-anchor="start" x="661.62" y="-790.12" font-family="Arial" font-size="20.00" fill="#5b5b5b">components</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.theme"><g id="view_cqa_grader_site-node4" class="node c4-k-component">
+<title>cqa_grader_site.theme</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="1332.43,-887.25 985.57,-887.25 985.57,-707.25 1332.43,-707.25 1332.43,-887.25"/>
+<text xml:space="preserve" text-anchor="start" x="1131.25" y="-837.12" font-family="Arial" font-size="20.00" fill="#5b5b5b">theme</text>
+<text xml:space="preserve" text-anchor="start" x="1022.88" y="-814.38" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">The site&#39;s look as pyle takes it: the board</text>
+<text xml:space="preserve" text-anchor="start" x="1076.5" y="-796.38" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">palette from `brand/`, for</text>
+<text xml:space="preserve" text-anchor="start" x="1005.62" y="-778.38" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">the components pyle draws. Tailwind&#39;s copy of</text>
+<text xml:space="preserve" text-anchor="start" x="1082.88" y="-760.38" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">the same palette is the</text>
+<text xml:space="preserve" text-anchor="start" x="1058.5" y="-742.38" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">`@theme` block in `input.css`.</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.links"><g id="view_cqa_grader_site-node5" class="node c4-k-component">
+<title>cqa_grader_site.links</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="368.02,-549.75 47.98,-549.75 47.98,-369.75 368.02,-369.75 368.02,-549.75"/>
+<text xml:space="preserve" text-anchor="start" x="188.12" y="-463.62" font-family="Arial" font-size="20.00" fill="#5b5b5b">links</text>
+<text xml:space="preserve" text-anchor="start" x="82" y="-440.88" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">Where the page links to, in one place.</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.roadmap"><g id="view_cqa_grader_site-node6" class="node c4-k-component">
+<title>cqa_grader_site.roadmap</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="821.93,-549.75 478.07,-549.75 478.07,-369.75 821.93,-369.75 821.93,-549.75"/>
+<text xml:space="preserve" text-anchor="start" x="610.25" y="-499.62" font-family="Arial" font-size="20.00" fill="#5b5b5b">roadmap</text>
+<text xml:space="preserve" text-anchor="start" x="568.25" y="-476.88" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">The roadmap as data, in</text>
+<text xml:space="preserve" text-anchor="start" x="498.12" y="-458.88" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">`public/roadmap.json`: Now (the next release,</text>
+<text xml:space="preserve" text-anchor="start" x="515.75" y="-440.88" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">with each item&#39;s status), Next and Later.</text>
+<text xml:space="preserve" text-anchor="start" x="569" y="-422.88" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">Trunk copies the file into</text>
+<text xml:space="preserve" text-anchor="start" x="510.12" y="-404.88" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">every build, so main&#39;s copy is published at</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.snippets"><g id="view_cqa_grader_site-node7" class="node c4-k-component">
+<title>cqa_grader_site.snippets</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="1267.81,-549.75 932.19,-549.75 932.19,-369.75 1267.81,-369.75 1267.81,-549.75"/>
+<text xml:space="preserve" text-anchor="start" x="1062.88" y="-499.62" font-family="Arial" font-size="20.00" fill="#5b5b5b">snippets</text>
+<text xml:space="preserve" text-anchor="start" x="952.25" y="-476.88" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">Syntax&#45;highlighted code snippets, generated</text>
+<text xml:space="preserve" text-anchor="start" x="1000.25" y="-458.88" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">at build time by `build.rs` from</text>
+<text xml:space="preserve" text-anchor="start" x="956.75" y="-440.88" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">the files in `snippets/`. Each constant holds</text>
+<text xml:space="preserve" text-anchor="start" x="1023.12" y="-422.88" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">highlighted inner HTML</text>
+<text xml:space="preserve" text-anchor="start" x="953.75" y="-404.88" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">(token spans with inline colors) rendered via</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.version"><g id="view_cqa_grader_site-node8" class="node c4-k-component">
+<title>cqa_grader_site.version</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="1626.06,-228 1279.94,-228 1279.94,-48 1626.06,-48 1626.06,-228"/>
+<text xml:space="preserve" text-anchor="start" x="1420.75" y="-177.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">version</text>
+<text xml:space="preserve" text-anchor="start" x="1316.12" y="-155.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">The build&#39;s version identity, the one place</text>
+<text xml:space="preserve" text-anchor="start" x="1378.38" y="-137.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">the site&#39;s path prefix is</text>
+<text xml:space="preserve" text-anchor="start" x="1331.88" y="-119.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">spelled, and the fetch of the files the</text>
+<text xml:space="preserve" text-anchor="start" x="1343.88" y="-101.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">deploy shares between versions.</text>
+<text xml:space="preserve" text-anchor="start" x="1300" y="-83.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">`build.rs` injects `SITE_VERSION`; the deploy</text>
+</g></a>
+
+<g id="view_cqa_grader_site-edge1" class="edge" data-from="cqa_grader_site.cqa_grader_site" data-to="cqa_grader_site.app">
+<title>cqa_grader_site.cqa_grader_site → cqa_grader_site.app</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1159,-1351.11C1159,-1309.35 1159,-1259.44 1159,-1216.71"/><path class="c4-hit" d="M1159,-1351.11C1159,-1309.35 1159,-1259.44 1159,-1216.71"/>
+<ellipse fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" cx="1159" cy="-1212.82" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1159,-1269 1159,-1290.75 1189,-1290.75 1189,-1269 1159,-1269" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="1162" y="-1275" font-family="Arial" font-size="14.00" fill="#c9c9c9">App</text>
+</g>
+
+<g id="view_cqa_grader_site-edge2" class="edge" data-from="cqa_grader_site.app" data-to="cqa_grader_site.components">
+<title>cqa_grader_site.app → cqa_grader_site.components</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1035.89,-1029.14C976.61,-986.35 905.52,-935.04 845.43,-891.67"/><path class="c4-hit" d="M1035.89,-1029.14C976.61,-986.35 905.52,-935.04 845.43,-891.67"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="842.52" cy="-889.57" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="950.78,-947.25 950.78,-969 977.03,-969 977.03,-947.25 950.78,-947.25" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="953.78" y="-953.7" font-family="Arial" font-weight="bold" font-size="14.00" fill="#c9c9c9">[...]</text>
+</g>
+
+<g id="view_cqa_grader_site-edge3" class="edge" data-from="cqa_grader_site.app" data-to="cqa_grader_site.theme">
+<title>cqa_grader_site.app → cqa_grader_site.theme</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1159,-1029.36C1159,-987.6 1159,-937.69 1159,-894.96"/><path class="c4-hit" d="M1159,-1029.36C1159,-987.6 1159,-937.69 1159,-894.96"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="1159" cy="-891.07" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1159,-947.25 1159,-969 1213,-969 1213,-947.25 1159,-947.25" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="1162" y="-953.25" font-family="Arial" font-size="14.00" fill="#c9c9c9">THEME</text>
+</g>
+
+<g id="view_cqa_grader_site-edge4" class="edge" data-from="cqa_grader_site.app" data-to="cqa_grader_site.version">
+<title>cqa_grader_site.app → cqa_grader_site.version</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1269.71,-1029.02C1312.07,-989.69 1357.29,-940.33 1387,-887.25 1503.62,-678.89 1487.18,-385.81 1468.36,-235.79"/><path class="c4-hit" d="M1269.71,-1029.02C1312.07,-989.69 1357.29,-940.33 1387,-887.25 1503.62,-678.89 1487.18,-385.81 1468.36,-235.79"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="1467.86" cy="-231.84" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1471.25,-617.62 1471.25,-639.38 1654.25,-639.38 1654.25,-617.62 1471.25,-617.62" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="1474.25" y="-623.62" font-family="Arial" font-size="14.00" fill="#c9c9c9">DEV_NOTICE, current, prefix</text>
+</g>
+
+<g id="view_cqa_grader_site-edge5" class="edge" data-from="cqa_grader_site.components" data-to="cqa_grader_site.links">
+<title>cqa_grader_site.components → cqa_grader_site.links</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M581.53,-707.44C509.91,-660.14 421.87,-602 349.25,-554.04"/><path class="c4-hit" d="M581.53,-707.44C509.91,-660.14 421.87,-602 349.25,-554.04"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="346.06" cy="-551.93" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="477.23,-617.62 477.23,-639.38 503.48,-639.38 503.48,-617.62 477.23,-617.62" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="480.23" y="-624.08" font-family="Arial" font-weight="bold" font-size="14.00" fill="#c9c9c9">[...]</text>
+</g>
+
+<g id="view_cqa_grader_site-edge6" class="edge" data-from="cqa_grader_site.components" data-to="cqa_grader_site.roadmap">
+<title>cqa_grader_site.components → cqa_grader_site.roadmap</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M698.57,-707.66C689.59,-661.98 678.6,-606.14 669.35,-559.13"/><path class="c4-hit" d="M698.57,-707.66C689.59,-661.98 678.6,-606.14 669.35,-559.13"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="667.94,-551.93 672.7,-558.64 668.68,-553.13 669.88,-559.2 669.39,-559.29 668.89,-559.39 667.7,-553.32 666.07,-559.94 667.94,-551.93"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="684.98,-609.75 684.98,-647.25 900.98,-647.25 900.98,-609.75 684.98,-609.75" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="687.98" y="-631.5" font-family="Arial" font-size="14.00" fill="#c9c9c9">Criterion, Horizon, Item, Roadmap,</text>
+<text xml:space="preserve" text-anchor="start" x="687.98" y="-615.75" font-family="Arial" font-size="14.00" fill="#c9c9c9">Status, current_url, roadmap</text>
+</g>
+
+<g id="view_cqa_grader_site-edge7" class="edge" data-from="cqa_grader_site.components" data-to="cqa_grader_site.snippets">
+<title>cqa_grader_site.components → cqa_grader_site.snippets</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M850.89,-707.32C876.9,-688.43 903.38,-667.92 927,-647.25 959.07,-619.19 991.54,-585.78 1019.56,-555.05"/><path class="c4-hit" d="M850.89,-707.32C876.9,-688.43 903.38,-667.92 927,-647.25 959.07,-619.19 991.54,-585.78 1019.56,-555.05"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="1022.05" cy="-552.3" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="962.65,-617.62 962.65,-639.38 1018.9,-639.38 1018.9,-617.62 962.65,-617.62" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="965.65" y="-623.62" font-family="Arial" font-size="14.00" fill="#c9c9c9">snippets</text>
+</g>
+
+<g id="view_cqa_grader_site-edge8" class="edge" data-from="cqa_grader_site.components" data-to="cqa_grader_site.version">
+<title>cqa_grader_site.components → cqa_grader_site.version</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M875.89,-729.85C894.46,-722.2 913.14,-714.53 931,-707.25 1104.85,-636.34 1195.34,-687.43 1323,-549.75 1402.73,-463.75 1433.56,-329.02 1445.49,-237.51"/><path class="c4-hit" d="M875.89,-729.85C894.46,-722.2 913.14,-714.53 931,-707.25 1104.85,-636.34 1195.34,-687.43 1323,-549.75 1402.73,-463.75 1433.56,-329.02 1445.49,-237.51"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="1446.41,-230.1 1448.83,-237.96 1446.74,-231.47 1445.98,-237.61 1445.48,-237.54 1444.98,-237.48 1445.75,-231.34 1442.13,-237.13 1446.41,-230.1"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1416.46,-448.88 1416.46,-470.62 1442.71,-470.62 1442.71,-448.88 1416.46,-448.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="1419.46" y="-455.32" font-family="Arial" font-weight="bold" font-size="14.00" fill="#c9c9c9">[...]</text>
+</g>
+
+<g id="view_cqa_grader_site-edge9" class="edge" data-from="cqa_grader_site.roadmap" data-to="cqa_grader_site.version">
+<title>cqa_grader_site.roadmap → cqa_grader_site.version</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M821.77,-390.35C953.96,-337.72 1136.21,-265.14 1270.91,-211.51"/><path class="c4-hit" d="M821.77,-390.35C953.96,-337.72 1136.21,-265.14 1270.91,-211.51"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="1277.86,-208.74 1272.14,-214.65 1276.82,-209.69 1271.07,-211.98 1270.89,-211.52 1270.7,-211.05 1276.45,-208.76 1269.64,-208.38 1277.86,-208.74"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1075.58,-288 1075.58,-309.75 1114.58,-309.75 1114.58,-288 1075.58,-288" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="1078.58" y="-294" font-family="Arial" font-size="14.00" fill="#c9c9c9">prefix</text>
+</g>
+</g>
+</svg></div><div class="legend" role="group" aria-label="Legend"><ul><li><span class="legend-swatch c4-k-container"></span>crate</li><li><span class="legend-swatch c4-k-component"></span>module</li><li><span class="legend-swatch c4-k-bin"></span>bin</li><li><svg class="legend-line" viewBox="0 0 36 12" width="27" height="9" aria-hidden="true"><line x1="1" y1="6" x2="26" y2="6"/><polygon points="26,2 35,6 26,10 29,6"/></svg>calls</li><li><svg class="legend-line" viewBox="0 0 36 12" width="27" height="9" aria-hidden="true"><line x1="1" y1="6" x2="26" y2="6" stroke-dasharray="1,3"/><circle cx="31" cy="6" r="3.5"/></svg>names</li><li><svg class="legend-line" viewBox="0 0 36 12" width="27" height="9" aria-hidden="true"><line x1="1" y1="6" x2="26" y2="6" stroke-dasharray="1,3"/><circle cx="31" cy="6" r="3.5" fill="none"/></svg>uses</li></ul></div></figure>
+<h2>Modules</h2>
+<div class="modules"><ul>
+<li><a href="#cqa_grader_site.app">app</a></li>
+<li><a href="#cqa_grader_site.components">components</a><ul>
+<li><a href="#cqa_grader_site.components.code_block">code_block</a></li>
+<li><a href="#cqa_grader_site.components.code_tabs">code_tabs</a></li>
+<li><a href="#cqa_grader_site.components.dogfood_banner">dogfood_banner</a></li>
+<li><a href="#cqa_grader_site.components.example">example</a></li>
+<li><a href="#cqa_grader_site.components.feature_card">feature_card</a></li>
+<li><a href="#cqa_grader_site.components.features">features</a></li>
+<li><a href="#cqa_grader_site.components.footer">footer</a></li>
+<li><a href="#cqa_grader_site.components.hero">hero</a></li>
+<li><a href="#cqa_grader_site.components.how_it_works">how_it_works</a></li>
+<li><a href="#cqa_grader_site.components.icons_">icons</a></li>
+<li><a href="#cqa_grader_site.components.install">install</a></li>
+<li><a href="#cqa_grader_site.components.roadmap">roadmap</a></li>
+<li><a href="#cqa_grader_site.components.three_uses">three_uses</a></li>
+</ul>
+</li>
+<li><a href="#cqa_grader_site.cqa_grader_site">cqa-grader-site</a></li>
+<li><a href="#cqa_grader_site.links">links</a></li>
+<li><a href="#cqa_grader_site.roadmap">roadmap</a></li>
+<li><a href="#cqa_grader_site.snippets">snippets</a></li>
+<li><a href="#cqa_grader_site.theme">theme</a></li>
+<li><a href="#cqa_grader_site.version">version</a></li>
+</ul>
+</div>
+<section id="cqa_grader_site.app">
+<h2>app <small>cqa_grader_site.app</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/app.rs"><code>crates/site/src/app.rs</code></a></p>
+<h3>Uses</h3>
+<table><thead><tr><th>Kind</th><th>Target</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.dogfood_banner">cqa_grader_site.components.dogfood_banner</a></td><td>DogfoodBanner</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.example">cqa_grader_site.components.example</a></td><td>Example</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.features">cqa_grader_site.components.features</a></td><td>Features</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.footer">cqa_grader_site.components.footer</a></td><td>Footer</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.hero">cqa_grader_site.components.hero</a></td><td>Hero</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.how_it_works">cqa_grader_site.components.how_it_works</a></td><td>HowItWorks</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.install">cqa_grader_site.components.install</a></td><td>Install</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap">cqa_grader_site.components.roadmap</a></td><td>Roadmap</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.three_uses">cqa_grader_site.components.three_uses</a></td><td>ThreeUses</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.theme">cqa_grader_site.theme</a></td><td>THEME</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.version">cqa_grader_site.version</a></td><td>DEV_NOTICE, current, prefix</td><td></td></tr>
+</tbody></table>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>names</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.cqa_grader_site">cqa_grader_site.cqa-grader-site</a></td><td>App</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components">
+<h2>components <small>cqa_grader_site.components</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/mod.rs"><code>crates/site/src/components/mod.rs</code></a></p>
+<figure class="view" data-viewer><div class="viewer-bar" hidden><span class="viewer-scale"></span><button type="button" data-viewer-zoom="out" aria-label="Zoom out" title="Zoom out (−)">−</button><button type="button" data-viewer-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button><button type="button" data-viewer-mode="fit" aria-pressed="false">Fit</button><button type="button" data-viewer-mode="one" aria-pressed="false">1:1</button><button type="button" data-viewer-wide aria-pressed="false">Wide</button><button type="button" data-viewer-legend aria-pressed="true">Legend</button><button type="button" data-viewer-full>Fullscreen</button><span class="viewer-hint"></span></div><script type="application/json" class="viewer-edges">{"cqa_grader_site.components.dogfood_banner->cqa_grader_site.links":[{"source":"cqa_grader_site.components.dogfood_banner","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.dogfood_banner","target":"cqa_grader_site.links","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.links","kind":"uses","items":["CI_RUNS","ONTOLOGY_TEMPLATE"],"technology":null}],"cqa_grader_site.components.example->cqa_grader_site.components.code_block":[{"source":"cqa_grader_site.components.example","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.example","target":"cqa_grader_site.components.code_block","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.code_block","kind":"uses","items":["CodeBlock"],"technology":null}],"cqa_grader_site.components.example->cqa_grader_site.snippets":[{"source":"cqa_grader_site.components.example","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.example","target":"cqa_grader_site.snippets","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.snippets","kind":"uses","items":["snippets"],"technology":null}],"cqa_grader_site.components.features->cqa_grader_site.components.feature_card":[{"source":"cqa_grader_site.components.features","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.features","target":"cqa_grader_site.components.feature_card","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.feature_card","kind":"uses","items":["FeatureCard"],"technology":null}],"cqa_grader_site.components.features->cqa_grader_site.components.code_block":[{"source":"cqa_grader_site.components.features","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.features","target":"cqa_grader_site.components.code_block","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.code_block","kind":"uses","items":["CodeBlock"],"technology":null}],"cqa_grader_site.components.features->cqa_grader_site.snippets":[{"source":"cqa_grader_site.components.features","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.features","target":"cqa_grader_site.snippets","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.snippets","kind":"uses","items":["snippets"],"technology":null}],"cqa_grader_site.components.footer->cqa_grader_site.links":[{"source":"cqa_grader_site.components.footer","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.footer","target":"cqa_grader_site.links","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.links","kind":"uses","items":["ARCHITECTURE","ASBUILT","CQA_SCHEMA","CRATES_IO","DOCS_RS","GITHUB"],"technology":null}],"cqa_grader_site.components.footer->cqa_grader_site.version":[{"source":"cqa_grader_site.components.footer","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.footer","target":"cqa_grader_site.version","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.version","kind":"calls","items":["is_dev"],"technology":null}],"cqa_grader_site.components.hero->cqa_grader_site.components.icons_":[{"source":"cqa_grader_site.components.hero","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.hero","target":"cqa_grader_site.components.icons","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.icons_","kind":"uses","items":["Icon","icons"],"technology":null}],"cqa_grader_site.components.hero->cqa_grader_site.links":[{"source":"cqa_grader_site.components.hero","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.hero","target":"cqa_grader_site.links","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.links","kind":"uses","items":["ARCHITECTURE","CI_BADGE","CQA_SCHEMA","CRATES_IO","DOCS_RS","GITHUB"],"technology":null}],"cqa_grader_site.components.hero->cqa_grader_site.version":[{"source":"cqa_grader_site.components.hero","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.hero","target":"cqa_grader_site.version","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.version","kind":"calls","items":["is_dev"],"technology":null}],"cqa_grader_site.components.how_it_works->cqa_grader_site.components.code_tabs":[{"source":"cqa_grader_site.components.how_it_works","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.how_it_works","target":"cqa_grader_site.components.code_tabs","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.code_tabs","kind":"uses","items":["CodeTabs"],"technology":null}],"cqa_grader_site.components.how_it_works->cqa_grader_site.links":[{"source":"cqa_grader_site.components.how_it_works","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.how_it_works","target":"cqa_grader_site.links","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.links","kind":"uses","items":["CQA_SCHEMA"],"technology":null}],"cqa_grader_site.components.how_it_works->cqa_grader_site.snippets":[{"source":"cqa_grader_site.components.how_it_works","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.how_it_works","target":"cqa_grader_site.snippets","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.snippets","kind":"uses","items":["snippets"],"technology":null}],"cqa_grader_site.components.install->cqa_grader_site.components.code_block":[{"source":"cqa_grader_site.components.install","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.install","target":"cqa_grader_site.components.code_block","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.code_block","kind":"uses","items":["CodeBlock"],"technology":null}],"cqa_grader_site.components.install->cqa_grader_site.snippets":[{"source":"cqa_grader_site.components.install","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.install","target":"cqa_grader_site.snippets","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.snippets","kind":"uses","items":["snippets"],"technology":null}],"cqa_grader_site.components.install->cqa_grader_site.version":[{"source":"cqa_grader_site.components.install","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.install","target":"cqa_grader_site.version","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.version","kind":"calls","items":["is_dev"],"technology":null}],"cqa_grader_site.components.roadmap->cqa_grader_site.components.icons_":[{"source":"cqa_grader_site.components.roadmap","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap","target":"cqa_grader_site.components.icons","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.icons_","kind":"names","items":["BOX","TICK","icons"],"technology":null}],"cqa_grader_site.components.roadmap->cqa_grader_site.links":[{"source":"cqa_grader_site.components.roadmap","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap","target":"cqa_grader_site.links","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.links","kind":"uses","items":["CHANGELOG","ISSUES","SOURCE"],"technology":null}],"cqa_grader_site.components.roadmap->cqa_grader_site.version":[{"source":"cqa_grader_site.components.roadmap","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap","target":"cqa_grader_site.version","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.version","kind":"calls","items":["fetch_json","is_dev"],"technology":null}],"cqa_grader_site.components.roadmap->cqa_grader_site.roadmap":[{"source":"cqa_grader_site.components.roadmap","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap","target":"cqa_grader_site.roadmap","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.roadmap","kind":"calls","items":["Criterion","Horizon","Item","Roadmap","Status","current_url","roadmap"],"technology":null}],"cqa_grader_site.components.three_uses->cqa_grader_site.links":[{"source":"cqa_grader_site.components.three_uses","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.three_uses","target":"cqa_grader_site.links","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.links","kind":"uses","items":["N_AND_M","ONTOLOGY_TEMPLATE"],"technology":null}],"cqa_grader_site.app->cqa_grader_site.components.dogfood_banner":[{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.dogfood_banner","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.dogfood_banner","kind":"uses","items":["DogfoodBanner"],"technology":null}],"cqa_grader_site.app->cqa_grader_site.components.example":[{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.example","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.example","kind":"uses","items":["Example"],"technology":null}],"cqa_grader_site.app->cqa_grader_site.components.features":[{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.features","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.features","kind":"uses","items":["Features"],"technology":null}],"cqa_grader_site.app->cqa_grader_site.components.footer":[{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.footer","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.footer","kind":"uses","items":["Footer"],"technology":null}],"cqa_grader_site.app->cqa_grader_site.components.hero":[{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.hero","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.hero","kind":"uses","items":["Hero"],"technology":null}],"cqa_grader_site.app->cqa_grader_site.components.how_it_works":[{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.how_it_works","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.how_it_works","kind":"uses","items":["HowItWorks"],"technology":null}],"cqa_grader_site.app->cqa_grader_site.components.install":[{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.install","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.install","kind":"uses","items":["Install"],"technology":null}],"cqa_grader_site.app->cqa_grader_site.components.roadmap":[{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.roadmap","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap","kind":"uses","items":["Roadmap"],"technology":null}],"cqa_grader_site.app->cqa_grader_site.components.three_uses":[{"source":"cqa_grader_site.app","source_href":"../containers/cqa_grader_site.html#cqa_grader_site.app","target":"cqa_grader_site.components.three_uses","target_href":"../containers/cqa_grader_site.html#cqa_grader_site.components.three_uses","kind":"uses","items":["ThreeUses"],"technology":null}]}</script><div class="viewer-frame" role="group" aria-label="cqa_grader_site.components: diagram"><svg viewBox="0.00 0.00 5938.00 927.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="c4" data-view="view_cqa_grader_site_components" role="img" aria-label="cqa_grader_site.components">
+<g id="view_cqa_grader_site_components-graph0" class="graph" transform="scale(1 1) rotate(0) translate(15.05 911.8)">
+<g id="view_cqa_grader_site_components-clust1" class="cluster c4-k-component">
+
+<polygon fill="#999999" stroke="#808080" points="8,-8 8,-627 3848,-627 3848,-8 8,-8"/>
+<text xml:space="preserve" text-anchor="start" x="16" y="-613.55" font-family="Arial" font-weight="bold" font-size="11.00" fill="#6d6d6d" fill-opacity="0.701961">COMPONENTS</text>
+</g>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.dogfood_banner"><g id="view_cqa_grader_site_components-node1" class="node c4-k-component">
+<title>cqa_grader_site.components.dogfood_banner</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="3808.02,-565.5 3487.98,-565.5 3487.98,-385.5 3808.02,-385.5 3808.02,-565.5"/>
+<text xml:space="preserve" text-anchor="start" x="3574.5" y="-468.38" font-family="Arial" font-size="20.00" fill="#5b5b5b">dogfood_banner</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.example"><g id="view_cqa_grader_site_components-node2" class="node c4-k-component">
+<title>cqa_grader_site.components.example</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="798.02,-565.5 477.98,-565.5 477.98,-385.5 798.02,-385.5 798.02,-565.5"/>
+<text xml:space="preserve" text-anchor="start" x="600.12" y="-468.38" font-family="Arial" font-size="20.00" fill="#5b5b5b">example</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.features"><g id="view_cqa_grader_site_components-node3" class="node c4-k-component">
+<title>cqa_grader_site.components.features</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="368.02,-565.5 47.98,-565.5 47.98,-385.5 368.02,-385.5 368.02,-565.5"/>
+<text xml:space="preserve" text-anchor="start" x="172" y="-468.38" font-family="Arial" font-size="20.00" fill="#5b5b5b">features</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.footer"><g id="view_cqa_grader_site_components-node4" class="node c4-k-component">
+<title>cqa_grader_site.components.footer</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="2948.02,-565.5 2627.98,-565.5 2627.98,-385.5 2948.02,-385.5 2948.02,-565.5"/>
+<text xml:space="preserve" text-anchor="start" x="2762.5" y="-468.38" font-family="Arial" font-size="20.00" fill="#5b5b5b">footer</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.hero"><g id="view_cqa_grader_site_components-node5" class="node c4-k-component">
+<title>cqa_grader_site.components.hero</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="2088.02,-565.5 1767.98,-565.5 1767.98,-385.5 2088.02,-385.5 2088.02,-565.5"/>
+<text xml:space="preserve" text-anchor="start" x="1907.75" y="-468.38" font-family="Arial" font-size="20.00" fill="#5b5b5b">hero</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.how_it_works"><g id="view_cqa_grader_site_components-node6" class="node c4-k-component">
+<title>cqa_grader_site.components.how_it_works</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="1658.02,-565.5 1337.98,-565.5 1337.98,-385.5 1658.02,-385.5 1658.02,-565.5"/>
+<text xml:space="preserve" text-anchor="start" x="1437.62" y="-468.38" font-family="Arial" font-size="20.00" fill="#5b5b5b">how_it_works</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.install"><g id="view_cqa_grader_site_components-node7" class="node c4-k-component">
+<title>cqa_grader_site.components.install</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="1228.02,-565.5 907.98,-565.5 907.98,-385.5 1228.02,-385.5 1228.02,-565.5"/>
+<text xml:space="preserve" text-anchor="start" x="1042.5" y="-468.38" font-family="Arial" font-size="20.00" fill="#5b5b5b">install</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap"><g id="view_cqa_grader_site_components-node8" class="node c4-k-component">
+<title>cqa_grader_site.components.roadmap</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="2518.02,-565.5 2197.98,-565.5 2197.98,-385.5 2518.02,-385.5 2518.02,-565.5"/>
+<text xml:space="preserve" text-anchor="start" x="2318.25" y="-468.38" font-family="Arial" font-size="20.00" fill="#5b5b5b">roadmap</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.three_uses"><g id="view_cqa_grader_site_components-node9" class="node c4-k-component">
+<title>cqa_grader_site.components.three_uses</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="3378.02,-565.5 3057.98,-565.5 3057.98,-385.5 3378.02,-385.5 3378.02,-565.5"/>
+<text xml:space="preserve" text-anchor="start" x="3168.5" y="-468.38" font-family="Arial" font-size="20.00" fill="#5b5b5b">three_uses</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.feature_card"><g id="view_cqa_grader_site_components-node10" class="node c4-k-component">
+<title>cqa_grader_site.components.feature_card</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="368.02,-228 47.98,-228 47.98,-48 368.02,-48 368.02,-228"/>
+<text xml:space="preserve" text-anchor="start" x="151.75" y="-130.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">feature_card</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.code_tabs"><g id="view_cqa_grader_site_components-node11" class="node c4-k-component">
+<title>cqa_grader_site.components.code_tabs</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="1658.02,-228 1337.98,-228 1337.98,-48 1658.02,-48 1658.02,-228"/>
+<text xml:space="preserve" text-anchor="start" x="1451.88" y="-130.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">code_tabs</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.code_block"><g id="view_cqa_grader_site_components-node12" class="node c4-k-component">
+<title>cqa_grader_site.components.code_block</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="798.02,-228 477.98,-228 477.98,-48 798.02,-48 798.02,-228"/>
+<text xml:space="preserve" text-anchor="start" x="587.38" y="-130.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">code_block</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.components.icons_"><g id="view_cqa_grader_site_components-node13" class="node c4-k-component">
+<title>cqa_grader_site.components.icons</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="2181.02,-228 1860.98,-228 1860.98,-48 2181.02,-48 2181.02,-228"/>
+<text xml:space="preserve" text-anchor="start" x="1997.75" y="-130.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">icons</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.app"><g id="view_cqa_grader_site_components-node14" class="node c4-k-component">
+<title>cqa_grader_site.app</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="2088.02,-896.75 1767.98,-896.75 1767.98,-716.75 2088.02,-716.75 2088.02,-896.75"/>
+<text xml:space="preserve" text-anchor="start" x="1911.12" y="-799.62" font-family="Arial" font-size="20.00" fill="#5b5b5b">app</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.links"><g id="view_cqa_grader_site_components-node15" class="node c4-k-component">
+<title>cqa_grader_site.links</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="5564.02,-228 5243.98,-228 5243.98,-48 5564.02,-48 5564.02,-228"/>
+<text xml:space="preserve" text-anchor="start" x="5384.12" y="-141.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">links</text>
+<text xml:space="preserve" text-anchor="start" x="5278" y="-119.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">Where the page links to, in one place.</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.snippets"><g id="view_cqa_grader_site_components-node16" class="node c4-k-component">
+<title>cqa_grader_site.snippets</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="4223.81,-228 3888.19,-228 3888.19,-48 4223.81,-48 4223.81,-228"/>
+<text xml:space="preserve" text-anchor="start" x="4018.88" y="-177.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">snippets</text>
+<text xml:space="preserve" text-anchor="start" x="3908.25" y="-155.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">Syntax&#45;highlighted code snippets, generated</text>
+<text xml:space="preserve" text-anchor="start" x="3956.25" y="-137.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">at build time by `build.rs` from</text>
+<text xml:space="preserve" text-anchor="start" x="3912.75" y="-119.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">the files in `snippets/`. Each constant holds</text>
+<text xml:space="preserve" text-anchor="start" x="3979.12" y="-101.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">highlighted inner HTML</text>
+<text xml:space="preserve" text-anchor="start" x="3909.75" y="-83.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">(token spans with inline colors) rendered via</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.version"><g id="view_cqa_grader_site_components-node17" class="node c4-k-component">
+<title>cqa_grader_site.version</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="4680.06,-228 4333.94,-228 4333.94,-48 4680.06,-48 4680.06,-228"/>
+<text xml:space="preserve" text-anchor="start" x="4474.75" y="-177.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">version</text>
+<text xml:space="preserve" text-anchor="start" x="4370.12" y="-155.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">The build&#39;s version identity, the one place</text>
+<text xml:space="preserve" text-anchor="start" x="4432.38" y="-137.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">the site&#39;s path prefix is</text>
+<text xml:space="preserve" text-anchor="start" x="4385.88" y="-119.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">spelled, and the fetch of the files the</text>
+<text xml:space="preserve" text-anchor="start" x="4397.88" y="-101.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">deploy shares between versions.</text>
+<text xml:space="preserve" text-anchor="start" x="4354" y="-83.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">`build.rs` injects `SITE_VERSION`; the deploy</text>
+</g></a>
+
+<a href="../containers/cqa_grader_site.html#cqa_grader_site.roadmap"><g id="view_cqa_grader_site_components-node18" class="node c4-k-component">
+<title>cqa_grader_site.roadmap</title>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="5133.93,-228 4790.07,-228 4790.07,-48 5133.93,-48 5133.93,-228"/>
+<text xml:space="preserve" text-anchor="start" x="4922.25" y="-177.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">roadmap</text>
+<text xml:space="preserve" text-anchor="start" x="4880.25" y="-155.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">The roadmap as data, in</text>
+<text xml:space="preserve" text-anchor="start" x="4810.12" y="-137.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">`public/roadmap.json`: Now (the next release,</text>
+<text xml:space="preserve" text-anchor="start" x="4827.75" y="-119.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">with each item&#39;s status), Next and Later.</text>
+<text xml:space="preserve" text-anchor="start" x="4881" y="-101.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">Trunk copies the file into</text>
+<text xml:space="preserve" text-anchor="start" x="4822.12" y="-83.12" font-family="Arial" font-size="15.00" fill="#6d6d6d" class="c4-muted">every build, so main&#39;s copy is published at</text>
+</g></a>
+
+<g id="view_cqa_grader_site_components-edge10" class="edge" data-from="cqa_grader_site.components.dogfood_banner" data-to="cqa_grader_site.links">
+<title>cqa_grader_site.components.dogfood_banner → cqa_grader_site.links</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M3807.83,-474.85C4261.89,-474.18 5534.9,-460.2 5660,-325.5 5707.22,-274.66 5645.69,-228.63 5571.16,-195.02"/><path class="c4-hit" d="M3807.83,-474.85C4261.89,-474.18 5534.9,-460.2 5660,-325.5 5707.22,-274.66 5645.69,-228.63 5571.16,-195.02"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="5567.56" cy="-193.42" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="5676.53,-295.88 5676.53,-317.62 5907.53,-317.62 5907.53,-295.88 5676.53,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="5679.53" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">CI_RUNS, ONTOLOGY_TEMPLATE</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge11" class="edge" data-from="cqa_grader_site.components.example" data-to="cqa_grader_site.components.code_block">
+<title>cqa_grader_site.components.example → cqa_grader_site.components.code_block</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M638,-385.91C638,-339.66 638,-282.99 638,-235.62"/><path class="c4-hit" d="M638,-385.91C638,-339.66 638,-282.99 638,-235.62"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="638" cy="-231.79" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="638,-295.88 638,-317.62 709.25,-317.62 709.25,-295.88 638,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="641" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">CodeBlock</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge12" class="edge" data-from="cqa_grader_site.components.example" data-to="cqa_grader_site.snippets">
+<title>cqa_grader_site.components.example → cqa_grader_site.snippets</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M797.73,-401.22C816.07,-394.96 834.75,-389.5 853,-385.5 1524.7,-238.37 1728.14,-476.45 2399,-325.5 2440.38,-316.19 2445.39,-297.4 2486.75,-288 3088.96,-151.1 3276.64,-380.85 3875,-228 3876.93,-227.51 3878.86,-226.99 3880.8,-226.46"/><path class="c4-hit" d="M797.73,-401.22C816.07,-394.96 834.75,-389.5 853,-385.5 1524.7,-238.37 1728.14,-476.45 2399,-325.5 2440.38,-316.19 2445.39,-297.4 2486.75,-288 3088.96,-151.1 3276.64,-380.85 3875,-228 3876.93,-227.51 3878.86,-226.99 3880.8,-226.46"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="3884.43" cy="-225.4" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="2486.75,-295.88 2486.75,-317.62 2543,-317.62 2543,-295.88 2486.75,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="2489.75" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">snippets</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge13" class="edge" data-from="cqa_grader_site.components.features" data-to="cqa_grader_site.components.feature_card">
+<title>cqa_grader_site.components.features → cqa_grader_site.components.feature_card</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M208,-385.91C208,-339.66 208,-282.99 208,-235.62"/><path class="c4-hit" d="M208,-385.91C208,-339.66 208,-282.99 208,-235.62"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="208" cy="-231.79" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="208,-295.88 208,-317.62 289.75,-317.62 289.75,-295.88 208,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="211" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">FeatureCard</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge14" class="edge" data-from="cqa_grader_site.components.features" data-to="cqa_grader_site.components.code_block">
+<title>cqa_grader_site.components.features → cqa_grader_site.components.code_block</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M321.82,-385.69C382.2,-338.58 456.37,-280.71 517.69,-232.87"/><path class="c4-hit" d="M321.82,-385.69C382.2,-338.58 456.37,-280.71 517.69,-232.87"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="520.81" cy="-230.43" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="435.89,-295.88 435.89,-317.62 507.14,-317.62 507.14,-295.88 435.89,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="438.89" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">CodeBlock</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge15" class="edge" data-from="cqa_grader_site.components.features" data-to="cqa_grader_site.snippets">
+<title>cqa_grader_site.components.features → cqa_grader_site.snippets</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M368,-401.01C386.26,-394.81 404.84,-389.43 423,-385.5 1207.55,-215.94 1444.43,-499.52 2228,-325.5 2269.4,-316.3 2274.37,-297.3 2315.75,-288 2992.37,-135.87 3202.66,-398.05 3875,-228 3876.93,-227.51 3878.87,-227 3880.8,-226.47"/><path class="c4-hit" d="M368,-401.01C386.26,-394.81 404.84,-389.43 423,-385.5 1207.55,-215.94 1444.43,-499.52 2228,-325.5 2269.4,-316.3 2274.37,-297.3 2315.75,-288 2992.37,-135.87 3202.66,-398.05 3875,-228 3876.93,-227.51 3878.87,-227 3880.8,-226.47"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="3884.44" cy="-225.42" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="2315.75,-295.88 2315.75,-317.62 2372,-317.62 2372,-295.88 2315.75,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="2318.75" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">snippets</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge17" class="edge" data-from="cqa_grader_site.components.footer" data-to="cqa_grader_site.links">
+<title>cqa_grader_site.components.footer → cqa_grader_site.links</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M2947.99,-400.98C2966.25,-394.79 2984.83,-389.41 3003,-385.5 3418.15,-296.17 4498.27,-416.77 4913,-325.5 4954.62,-316.34 4961.3,-302.84 5001.25,-288 5083.37,-257.5 5106.74,-258.11 5189,-228 5204.54,-222.31 5220.62,-216.16 5236.66,-209.85"/><path class="c4-hit" d="M2947.99,-400.98C2966.25,-394.79 2984.83,-389.41 3003,-385.5 3418.15,-296.17 4498.27,-416.77 4913,-325.5 4954.62,-316.34 4961.3,-302.84 5001.25,-288 5083.37,-257.5 5106.74,-258.11 5189,-228 5204.54,-222.31 5220.62,-216.16 5236.66,-209.85"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="5240.31" cy="-208.41" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="5001.25,-288 5001.25,-325.5 5281,-325.5 5281,-288 5001.25,-288" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="5004.25" y="-309.75" font-family="Arial" font-size="14.00" fill="#c9c9c9">ARCHITECTURE, ASBUILT, CQA_SCHEMA,</text>
+<text xml:space="preserve" text-anchor="start" x="5004.25" y="-294" font-family="Arial" font-size="14.00" fill="#c9c9c9">CRATES_IO, DOCS_RS, GITHUB</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge16" class="edge" data-from="cqa_grader_site.components.footer" data-to="cqa_grader_site.version">
+<title>cqa_grader_site.components.footer → cqa_grader_site.version</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M2947.74,-401.28C2966.09,-395.01 2984.76,-389.53 3003,-385.5 3156.88,-351.51 4288.91,-412.95 4420,-325.5 4450.83,-304.93 4470.96,-270.41 4484,-236.62"/><path class="c4-hit" d="M2947.74,-401.28C2966.09,-395.01 2984.76,-389.53 3003,-385.5 3156.88,-351.51 4288.91,-412.95 4420,-325.5 4450.83,-304.93 4470.96,-270.41 4484,-236.62"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="4486.48,-229.88 4487.06,-238.08 4486.5,-231.28 4484.36,-237.09 4483.89,-236.92 4483.42,-236.74 4485.56,-230.94 4480.72,-235.75 4486.48,-229.88"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="4455.07,-295.88 4455.07,-317.62 4500.07,-317.62 4500.07,-295.88 4455.07,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="4458.07" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">is_dev</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge18" class="edge" data-from="cqa_grader_site.components.hero" data-to="cqa_grader_site.components.icons_">
+<title>cqa_grader_site.components.hero → cqa_grader_site.components.icons_</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1902.1,-385.52C1897,-354.07 1896.01,-318.86 1906.5,-288 1912.9,-269.16 1922.76,-250.83 1934.06,-233.85"/><path class="c4-hit" d="M1902.1,-385.52C1897,-354.07 1896.01,-318.86 1906.5,-288 1912.9,-269.16 1922.76,-250.83 1934.06,-233.85"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="1936.03" cy="-230.96" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1906.5,-295.88 1906.5,-317.62 1977,-317.62 1977,-295.88 1906.5,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="1909.5" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">Icon, icons</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge20" class="edge" data-from="cqa_grader_site.components.hero" data-to="cqa_grader_site.links">
+<title>cqa_grader_site.components.hero → cqa_grader_site.links</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M2087.73,-401.22C2106.08,-394.96 2124.75,-389.5 2143,-385.5 2809.91,-239.32 3011.7,-474.45 3678,-325.5 3719.69,-316.18 3724.82,-297.38 3766.5,-288 4383.83,-149 4571.1,-364.43 5189,-228 5204.82,-224.51 5220.96,-219.92 5236.94,-214.68"/><path class="c4-hit" d="M2087.73,-401.22C2106.08,-394.96 2124.75,-389.5 2143,-385.5 2809.91,-239.32 3011.7,-474.45 3678,-325.5 3719.69,-316.18 3724.82,-297.38 3766.5,-288 4383.83,-149 4571.1,-364.43 5189,-228 5204.82,-224.51 5220.96,-219.92 5236.94,-214.68"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="5240.47" cy="-213.49" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="3766.5,-288 3766.5,-325.5 4062,-325.5 4062,-288 3766.5,-288" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="3769.5" y="-309.75" font-family="Arial" font-size="14.00" fill="#c9c9c9">ARCHITECTURE, CI_BADGE, CQA_SCHEMA,</text>
+<text xml:space="preserve" text-anchor="start" x="3769.5" y="-294" font-family="Arial" font-size="14.00" fill="#c9c9c9">CRATES_IO, DOCS_RS, GITHUB</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge19" class="edge" data-from="cqa_grader_site.components.hero" data-to="cqa_grader_site.version">
+<title>cqa_grader_site.components.hero → cqa_grader_site.version</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M2087.83,-401.69C2106.16,-395.34 2124.8,-389.73 2143,-385.5 2546,-291.78 2669.49,-421.3 3072,-325.5 3113.36,-315.66 3118.59,-297.62 3160,-288 3645.14,-175.33 3792.19,-333.22 4279,-228 4294.19,-224.72 4309.69,-220.56 4325.11,-215.83"/><path class="c4-hit" d="M2087.83,-401.69C2106.16,-395.34 2124.8,-389.73 2143,-385.5 2546,-291.78 2669.49,-421.3 3072,-325.5 3113.36,-315.66 3118.59,-297.62 3160,-288 3645.14,-175.33 3792.19,-333.22 4279,-228 4294.19,-224.72 4309.69,-220.56 4325.11,-215.83"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="4331.85,-213.72 4325.7,-219.19 4330.74,-214.59 4324.84,-216.44 4324.69,-215.96 4324.54,-215.49 4330.45,-213.64 4323.68,-212.74 4331.85,-213.72"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="3160,-295.88 3160,-317.62 3205,-317.62 3205,-295.88 3160,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="3163" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">is_dev</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge21" class="edge" data-from="cqa_grader_site.components.how_it_works" data-to="cqa_grader_site.components.code_tabs">
+<title>cqa_grader_site.components.how_it_works → cqa_grader_site.components.code_tabs</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1498,-385.91C1498,-339.66 1498,-282.99 1498,-235.62"/><path class="c4-hit" d="M1498,-385.91C1498,-339.66 1498,-282.99 1498,-235.62"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="1498" cy="-231.79" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1498,-295.88 1498,-317.62 1564.75,-317.62 1564.75,-295.88 1498,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="1501" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">CodeTabs</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge23" class="edge" data-from="cqa_grader_site.components.how_it_works" data-to="cqa_grader_site.links">
+<title>cqa_grader_site.components.how_it_works → cqa_grader_site.links</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1658.01,-401.03C1676.26,-394.83 1694.84,-389.44 1713,-385.5 2472.71,-220.87 2702.15,-494.06 3461,-325.5 3502.5,-316.28 3507.51,-297.27 3549,-288 4260.84,-129.04 4476.34,-383.27 5189,-228 5204.75,-224.57 5220.8,-220.05 5236.7,-214.86"/><path class="c4-hit" d="M1658.01,-401.03C1676.26,-394.83 1694.84,-389.44 1713,-385.5 2472.71,-220.87 2702.15,-494.06 3461,-325.5 3502.5,-316.28 3507.51,-297.27 3549,-288 4260.84,-129.04 4476.34,-383.27 5189,-228 5204.75,-224.57 5220.8,-220.05 5236.7,-214.86"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="5240.19" cy="-213.69" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="3549,-295.88 3549,-317.62 3651,-317.62 3651,-295.88 3549,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="3552" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">CQA_SCHEMA</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge22" class="edge" data-from="cqa_grader_site.components.how_it_works" data-to="cqa_grader_site.snippets">
+<title>cqa_grader_site.components.how_it_works → cqa_grader_site.snippets</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1657.81,-401.57C1676.14,-395.25 1694.79,-389.68 1713,-385.5 2159.09,-283.22 2294.68,-426.78 2741,-325.5 2783.96,-315.75 2789.79,-297.73 2832.75,-288 3285.28,-185.5 3426.28,-346.05 3875,-228 3876.93,-227.49 3878.86,-226.97 3880.79,-226.42"/><path class="c4-hit" d="M1657.81,-401.57C1676.14,-395.25 1694.79,-389.68 1713,-385.5 2159.09,-283.22 2294.68,-426.78 2741,-325.5 2783.96,-315.75 2789.79,-297.73 2832.75,-288 3285.28,-185.5 3426.28,-346.05 3875,-228 3876.93,-227.49 3878.86,-226.97 3880.79,-226.42"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="3884.42" cy="-225.34" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="2832.75,-295.88 2832.75,-317.62 2889,-317.62 2889,-295.88 2832.75,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="2835.75" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">snippets</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge24" class="edge" data-from="cqa_grader_site.components.install" data-to="cqa_grader_site.components.code_block">
+<title>cqa_grader_site.components.install → cqa_grader_site.components.code_block</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M954.18,-385.69C893.8,-338.58 819.63,-280.71 758.31,-232.87"/><path class="c4-hit" d="M954.18,-385.69C893.8,-338.58 819.63,-280.71 758.31,-232.87"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="755.19" cy="-230.43" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="865.89,-295.88 865.89,-317.62 937.14,-317.62 937.14,-295.88 865.89,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="868.89" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">CodeBlock</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge25" class="edge" data-from="cqa_grader_site.components.install" data-to="cqa_grader_site.snippets">
+<title>cqa_grader_site.components.install → cqa_grader_site.snippets</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1227.76,-401.36C1246.1,-395.07 1264.76,-389.57 1283,-385.5 1841.88,-260.8 2011.84,-453.38 2570,-325.5 2611.34,-316.03 2616.42,-297.53 2657.75,-288 3185.57,-166.33 3350.6,-363.65 3875,-228 3876.93,-227.5 3878.86,-226.98 3880.79,-226.44"/><path class="c4-hit" d="M1227.76,-401.36C1246.1,-395.07 1264.76,-389.57 1283,-385.5 1841.88,-260.8 2011.84,-453.38 2570,-325.5 2611.34,-316.03 2616.42,-297.53 2657.75,-288 3185.57,-166.33 3350.6,-363.65 3875,-228 3876.93,-227.5 3878.86,-226.98 3880.79,-226.44"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="3884.43" cy="-225.38" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="2657.75,-295.88 2657.75,-317.62 2714,-317.62 2714,-295.88 2657.75,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="2660.75" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">snippets</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge26" class="edge" data-from="cqa_grader_site.components.install" data-to="cqa_grader_site.version">
+<title>cqa_grader_site.components.install → cqa_grader_site.version</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M1228.02,-401.08C1246.27,-394.87 1264.84,-389.46 1283,-385.5 1990.87,-231.18 2204.94,-483.48 2912,-325.5 2953.49,-316.23 2958.56,-297.48 3000,-288 3554.74,-161.12 3722.38,-346.36 4279,-228 4294.2,-224.77 4309.71,-220.64 4325.13,-215.95"/><path class="c4-hit" d="M1228.02,-401.08C1246.27,-394.87 1264.84,-389.46 1283,-385.5 1990.87,-231.18 2204.94,-483.48 2912,-325.5 2953.49,-316.23 2958.56,-297.48 3000,-288 3554.74,-161.12 3722.38,-346.36 4279,-228 4294.2,-224.77 4309.71,-220.64 4325.13,-215.95"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="4331.87,-213.84 4325.72,-219.3 4330.77,-214.71 4324.86,-216.55 4324.71,-216.08 4324.57,-215.6 4330.47,-213.76 4323.71,-212.85 4331.87,-213.84"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="3000,-295.88 3000,-317.62 3045,-317.62 3045,-295.88 3000,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="3003" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">is_dev</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge27" class="edge" data-from="cqa_grader_site.components.roadmap" data-to="cqa_grader_site.components.icons_">
+<title>cqa_grader_site.components.roadmap → cqa_grader_site.components.icons_</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M2198.12,-408.2C2159.64,-386.35 2121.36,-358.89 2092.5,-325.5 2070.35,-299.88 2054.7,-266.66 2043.8,-235.37"/><path class="c4-hit" d="M2198.12,-408.2C2159.64,-386.35 2121.36,-358.89 2092.5,-325.5 2070.35,-299.88 2054.7,-266.66 2043.8,-235.37"/>
+<ellipse fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" cx="2042.56" cy="-231.68" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="2092.5,-295.88 2092.5,-317.62 2205,-317.62 2205,-295.88 2092.5,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="2095.5" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">BOX, TICK, icons</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge30" class="edge" data-from="cqa_grader_site.components.roadmap" data-to="cqa_grader_site.links">
+<title>cqa_grader_site.components.roadmap → cqa_grader_site.links</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M2517.99,-400.97C2536.25,-394.78 2554.83,-389.4 2573,-385.5 2997.74,-294.27 4097.12,-388.22 4527,-325.5 4591.38,-316.11 4604.57,-300.09 4668.5,-288 4897.31,-244.73 4963.58,-286.43 5189,-228 5204.77,-223.91 5220.9,-218.9 5236.9,-213.37"/><path class="c4-hit" d="M2517.99,-400.97C2536.25,-394.78 2554.83,-389.4 2573,-385.5 2997.74,-294.27 4097.12,-388.22 4527,-325.5 4591.38,-316.11 4604.57,-300.09 4668.5,-288 4897.31,-244.73 4963.58,-286.43 5189,-228 5204.77,-223.91 5220.9,-218.9 5236.9,-213.37"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="5240.46" cy="-212.11" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="4668.5,-295.88 4668.5,-317.62 4886,-317.62 4886,-295.88 4668.5,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="4671.5" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">CHANGELOG, ISSUES, SOURCE</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge29" class="edge" data-from="cqa_grader_site.components.roadmap" data-to="cqa_grader_site.version">
+<title>cqa_grader_site.components.roadmap → cqa_grader_site.version</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M2517.95,-402.17C2536.25,-395.73 2554.86,-389.97 2573,-385.5 2858.56,-315.12 2946.25,-395.1 3232,-325.5 3274.9,-315.05 3280.96,-297.85 3324,-288 3738.57,-193.16 3863.73,-319.75 4279,-228 4294.17,-224.65 4309.67,-220.44 4325.08,-215.68"/><path class="c4-hit" d="M2517.95,-402.17C2536.25,-395.73 2554.86,-389.97 2573,-385.5 2858.56,-315.12 2946.25,-395.1 3232,-325.5 3274.9,-315.05 3280.96,-297.85 3324,-288 3738.57,-193.16 3863.73,-319.75 4279,-228 4294.17,-224.65 4309.67,-220.44 4325.08,-215.68"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="4331.81,-213.55 4325.68,-219.03 4330.71,-214.43 4324.81,-216.29 4324.66,-215.81 4324.51,-215.33 4330.41,-213.47 4323.64,-212.59 4331.81,-213.55"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="3324,-295.88 3324,-317.62 3438,-317.62 3438,-295.88 3324,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="3327" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">fetch_json, is_dev</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge28" class="edge" data-from="cqa_grader_site.components.roadmap" data-to="cqa_grader_site.roadmap">
+<title>cqa_grader_site.components.roadmap → cqa_grader_site.roadmap</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M2517.73,-401.23C2536.08,-394.97 2554.75,-389.5 2573,-385.5 3231.63,-240.97 3431.12,-473.44 4089,-325.5 4130.48,-316.17 4135.86,-298.72 4177,-288 4418.37,-225.09 4492.74,-287.38 4735,-228 4750.21,-224.27 4765.76,-219.76 4781.24,-214.78"/><path class="c4-hit" d="M2517.73,-401.23C2536.08,-394.97 2554.75,-389.5 2573,-385.5 3231.63,-240.97 3431.12,-473.44 4089,-325.5 4130.48,-316.17 4135.86,-298.72 4177,-288 4418.37,-225.09 4492.74,-287.38 4735,-228 4750.21,-224.27 4765.76,-219.76 4781.24,-214.78"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="4788.03,-212.55 4781.95,-218.1 4786.94,-213.43 4781.06,-215.36 4780.9,-214.89 4780.75,-214.41 4786.62,-212.48 4779.85,-211.68 4788.03,-212.55"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="4177,-288 4177,-325.5 4393,-325.5 4393,-288 4177,-288" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="4180" y="-309.75" font-family="Arial" font-size="14.00" fill="#c9c9c9">Criterion, Horizon, Item, Roadmap,</text>
+<text xml:space="preserve" text-anchor="start" x="4180" y="-294" font-family="Arial" font-size="14.00" fill="#c9c9c9">Status, current_url, roadmap</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge31" class="edge" data-from="cqa_grader_site.components.three_uses" data-to="cqa_grader_site.links">
+<title>cqa_grader_site.components.three_uses → cqa_grader_site.links</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M3378,-400.99C3396.25,-394.8 3414.83,-389.41 3433,-385.5 3636.76,-341.59 5131.81,-436.87 5308,-325.5 5340.47,-304.97 5362.49,-269.69 5377.14,-235.3"/><path class="c4-hit" d="M3378,-400.99C3396.25,-394.8 3414.83,-389.41 3433,-385.5 3636.76,-341.59 5131.81,-436.87 5308,-325.5 5340.47,-304.97 5362.49,-269.69 5377.14,-235.3"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="5378.64" cy="-231.68" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="5344.82,-295.88 5344.82,-317.62 5581.82,-317.62 5581.82,-295.88 5344.82,-295.88" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="5347.82" y="-301.88" font-family="Arial" font-size="14.00" fill="#c9c9c9">N_AND_M, ONTOLOGY_TEMPLATE</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge1" class="edge" data-from="cqa_grader_site.app" data-to="cqa_grader_site.components.dogfood_banner">
+<title>cqa_grader_site.app → cqa_grader_site.components.dogfood_banner</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M2087.91,-796.64C2423.39,-775.93 3189.77,-719.79 3433,-627 3469.12,-613.22 3504.91,-592.04 3536.63,-569.89"/><path class="c4-hit" d="M2087.91,-796.64C2423.39,-775.93 3189.77,-719.79 3433,-627 3469.12,-613.22 3504.91,-592.04 3536.63,-569.89"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="3539.65" cy="-567.75" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="3391.17,-635 3391.17,-656.75 3491.67,-656.75 3491.67,-635 3391.17,-635" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="3394.17" y="-641" font-family="Arial" font-size="14.00" fill="#c9c9c9">DogfoodBanner</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge2" class="edge" data-from="cqa_grader_site.app" data-to="cqa_grader_site.components.example">
+<title>cqa_grader_site.app → cqa_grader_site.components.example</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1768.06,-801.13C1552.65,-790.07 1160.82,-752.72 853,-627 817.71,-612.59 782.52,-591.52 751.13,-569.68"/><path class="c4-hit" d="M1768.06,-801.13C1552.65,-790.07 1160.82,-752.72 853,-627 817.71,-612.59 782.52,-591.52 751.13,-569.68"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="748.18" cy="-567.61" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="907.61,-635 907.61,-656.75 966.86,-656.75 966.86,-635 907.61,-635" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="910.61" y="-641" font-family="Arial" font-size="14.00" fill="#c9c9c9">Example</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge3" class="edge" data-from="cqa_grader_site.app" data-to="cqa_grader_site.components.features">
+<title>cqa_grader_site.app → cqa_grader_site.components.features</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1768.09,-796.64C1432.61,-775.93 666.23,-719.79 423,-627 386.88,-613.22 351.09,-592.04 319.37,-569.89"/><path class="c4-hit" d="M1768.09,-796.64C1432.61,-775.93 666.23,-719.79 423,-627 386.88,-613.22 351.09,-592.04 319.37,-569.89"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="316.35" cy="-567.75" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="514.28,-635 514.28,-656.75 573.53,-656.75 573.53,-635 514.28,-635" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="517.28" y="-641" font-family="Arial" font-size="14.00" fill="#c9c9c9">Features</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge4" class="edge" data-from="cqa_grader_site.app" data-to="cqa_grader_site.components.footer">
+<title>cqa_grader_site.app → cqa_grader_site.components.footer</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M2087.75,-777.28C2221.64,-749.76 2415.6,-701.2 2573,-627 2606.09,-611.4 2639.57,-590.78 2669.94,-569.83"/><path class="c4-hit" d="M2087.75,-777.28C2221.64,-749.76 2415.6,-701.2 2573,-627 2606.09,-611.4 2639.57,-590.78 2669.94,-569.83"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="2673.09" cy="-567.64" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="2540.23,-635 2540.23,-656.75 2585.23,-656.75 2585.23,-635 2540.23,-635" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="2543.23" y="-641" font-family="Arial" font-size="14.00" fill="#c9c9c9">Footer</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge5" class="edge" data-from="cqa_grader_site.app" data-to="cqa_grader_site.components.hero">
+<title>cqa_grader_site.app → cqa_grader_site.components.hero</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1928,-717.08C1928,-672.61 1928,-618.67 1928,-573.14"/><path class="c4-hit" d="M1928,-717.08C1928,-672.61 1928,-618.67 1928,-573.14"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="1928" cy="-569.32" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1928,-635 1928,-656.75 1963.25,-656.75 1963.25,-635 1928,-635" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="1931" y="-641" font-family="Arial" font-size="14.00" fill="#c9c9c9">Hero</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge6" class="edge" data-from="cqa_grader_site.app" data-to="cqa_grader_site.components.how_it_works">
+<title>cqa_grader_site.app → cqa_grader_site.components.how_it_works</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1811.92,-716.87C1752.64,-671.48 1680.53,-616.27 1620.39,-570.21"/><path class="c4-hit" d="M1811.92,-716.87C1752.64,-671.48 1680.53,-616.27 1620.39,-570.21"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="1617.41" cy="-567.93" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1725.89,-635 1725.89,-656.75 1804.64,-656.75 1804.64,-635 1725.89,-635" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="1728.89" y="-641" font-family="Arial" font-size="14.00" fill="#c9c9c9">HowItWorks</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge7" class="edge" data-from="cqa_grader_site.app" data-to="cqa_grader_site.components.install">
+<title>cqa_grader_site.app → cqa_grader_site.components.install</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M1768.25,-777.28C1634.36,-749.76 1440.4,-701.2 1283,-627 1249.91,-611.4 1216.43,-590.78 1186.06,-569.83"/><path class="c4-hit" d="M1768.25,-777.28C1634.36,-749.76 1440.4,-701.2 1283,-627 1249.91,-611.4 1216.43,-590.78 1186.06,-569.83"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="1182.91" cy="-567.64" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1349.38,-635 1349.38,-656.75 1390.63,-656.75 1390.63,-635 1349.38,-635" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="1352.38" y="-641" font-family="Arial" font-size="14.00" fill="#c9c9c9">Install</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge8" class="edge" data-from="cqa_grader_site.app" data-to="cqa_grader_site.components.roadmap">
+<title>cqa_grader_site.app → cqa_grader_site.components.roadmap</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M2044.08,-716.87C2103.36,-671.48 2175.47,-616.27 2235.61,-570.21"/><path class="c4-hit" d="M2044.08,-716.87C2103.36,-671.48 2175.47,-616.27 2235.61,-570.21"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="2238.59" cy="-567.93" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="2143,-635 2143,-656.75 2208.25,-656.75 2208.25,-635 2143,-635" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="2146" y="-641" font-family="Arial" font-size="14.00" fill="#c9c9c9">Roadmap</text>
+</g>
+
+<g id="view_cqa_grader_site_components-edge9" class="edge" data-from="cqa_grader_site.app" data-to="cqa_grader_site.components.three_uses">
+<title>cqa_grader_site.app → cqa_grader_site.components.three_uses</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M2087.94,-801.13C2303.35,-790.07 2695.18,-752.72 3003,-627 3038.29,-612.59 3073.48,-591.52 3104.87,-569.68"/><path class="c4-hit" d="M2087.94,-801.13C2303.35,-790.07 2695.18,-752.72 3003,-627 3038.29,-612.59 3073.48,-591.52 3104.87,-569.68"/>
+<ellipse fill="none" stroke="#8d8d8d" stroke-width="2" cx="3107.82" cy="-567.61" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="2975.89,-635 2975.89,-656.75 3047.89,-656.75 3047.89,-635 2975.89,-635" class="c4-label-bg"/>
+<text xml:space="preserve" text-anchor="start" x="2978.89" y="-641" font-family="Arial" font-size="14.00" fill="#c9c9c9">ThreeUses</text>
+</g>
+</g>
+</svg></div><div class="legend" role="group" aria-label="Legend"><ul><li><span class="legend-swatch c4-k-component"></span>module</li><li><svg class="legend-line" viewBox="0 0 36 12" width="27" height="9" aria-hidden="true"><line x1="1" y1="6" x2="26" y2="6"/><polygon points="26,2 35,6 26,10 29,6"/></svg>calls</li><li><svg class="legend-line" viewBox="0 0 36 12" width="27" height="9" aria-hidden="true"><line x1="1" y1="6" x2="26" y2="6" stroke-dasharray="1,3"/><circle cx="31" cy="6" r="3.5"/></svg>names</li><li><svg class="legend-line" viewBox="0 0 36 12" width="27" height="9" aria-hidden="true"><line x1="1" y1="6" x2="26" y2="6" stroke-dasharray="1,3"/><circle cx="31" cy="6" r="3.5" fill="none"/></svg>uses</li></ul></div></figure>
+</section>
+<section id="cqa_grader_site.components.code_block">
+<h2>code_block <small>cqa_grader_site.components.code_block</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/code_block.rs"><code>crates/site/src/components/code_block.rs</code></a></p>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.example">cqa_grader_site.components.example</a></td><td>CodeBlock</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.features">cqa_grader_site.components.features</a></td><td>CodeBlock</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.install">cqa_grader_site.components.install</a></td><td>CodeBlock</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components.code_tabs">
+<h2>code_tabs <small>cqa_grader_site.components.code_tabs</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/code_tabs.rs"><code>crates/site/src/components/code_tabs.rs</code></a></p>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.how_it_works">cqa_grader_site.components.how_it_works</a></td><td>CodeTabs</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components.dogfood_banner">
+<h2>dogfood_banner <small>cqa_grader_site.components.dogfood_banner</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/dogfood_banner.rs"><code>crates/site/src/components/dogfood_banner.rs</code></a></p>
+<h3>Uses</h3>
+<table><thead><tr><th>Kind</th><th>Target</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.links">cqa_grader_site.links</a></td><td>CI_RUNS, ONTOLOGY_TEMPLATE</td><td></td></tr>
+</tbody></table>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.app">cqa_grader_site.app</a></td><td>DogfoodBanner</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components.example">
+<h2>example <small>cqa_grader_site.components.example</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/example.rs"><code>crates/site/src/components/example.rs</code></a></p>
+<h3>Uses</h3>
+<table><thead><tr><th>Kind</th><th>Target</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.code_block">cqa_grader_site.components.code_block</a></td><td>CodeBlock</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.snippets">cqa_grader_site.snippets</a></td><td>snippets</td><td></td></tr>
+</tbody></table>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.app">cqa_grader_site.app</a></td><td>Example</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components.feature_card">
+<h2>feature_card <small>cqa_grader_site.components.feature_card</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/feature_card.rs"><code>crates/site/src/components/feature_card.rs</code></a></p>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.features">cqa_grader_site.components.features</a></td><td>FeatureCard</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components.features">
+<h2>features <small>cqa_grader_site.components.features</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/features.rs"><code>crates/site/src/components/features.rs</code></a></p>
+<h3>Uses</h3>
+<table><thead><tr><th>Kind</th><th>Target</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.code_block">cqa_grader_site.components.code_block</a></td><td>CodeBlock</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.feature_card">cqa_grader_site.components.feature_card</a></td><td>FeatureCard</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.snippets">cqa_grader_site.snippets</a></td><td>snippets</td><td></td></tr>
+</tbody></table>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.app">cqa_grader_site.app</a></td><td>Features</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components.footer">
+<h2>footer <small>cqa_grader_site.components.footer</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/footer.rs"><code>crates/site/src/components/footer.rs</code></a></p>
+<h3>Uses</h3>
+<table><thead><tr><th>Kind</th><th>Target</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.links">cqa_grader_site.links</a></td><td>ARCHITECTURE, ASBUILT, CQA_SCHEMA, CRATES_IO, DOCS_RS, GITHUB</td><td></td></tr>
+<tr><td>calls</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.version">cqa_grader_site.version</a></td><td>is_dev</td><td></td></tr>
+</tbody></table>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.app">cqa_grader_site.app</a></td><td>Footer</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components.hero">
+<h2>hero <small>cqa_grader_site.components.hero</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/hero.rs"><code>crates/site/src/components/hero.rs</code></a></p>
+<h3>Uses</h3>
+<table><thead><tr><th>Kind</th><th>Target</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.icons_">cqa_grader_site.components.icons</a></td><td>Icon, icons</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.links">cqa_grader_site.links</a></td><td>ARCHITECTURE, CI_BADGE, CQA_SCHEMA, CRATES_IO, DOCS_RS, GITHUB</td><td></td></tr>
+<tr><td>calls</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.version">cqa_grader_site.version</a></td><td>is_dev</td><td></td></tr>
+</tbody></table>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.app">cqa_grader_site.app</a></td><td>Hero</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components.how_it_works">
+<h2>how_it_works <small>cqa_grader_site.components.how_it_works</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/how_it_works.rs"><code>crates/site/src/components/how_it_works.rs</code></a></p>
+<h3>Uses</h3>
+<table><thead><tr><th>Kind</th><th>Target</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.code_tabs">cqa_grader_site.components.code_tabs</a></td><td>CodeTabs</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.links">cqa_grader_site.links</a></td><td>CQA_SCHEMA</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.snippets">cqa_grader_site.snippets</a></td><td>snippets</td><td></td></tr>
+</tbody></table>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.app">cqa_grader_site.app</a></td><td>HowItWorks</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components.icons_">
+<h2>icons <small>cqa_grader_site.components.icons</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/icons.rs"><code>crates/site/src/components/icons.rs</code></a></p>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.hero">cqa_grader_site.components.hero</a></td><td>Icon, icons</td><td></td></tr>
+<tr><td>names</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap">cqa_grader_site.components.roadmap</a></td><td>BOX, TICK, icons</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components.install">
+<h2>install <small>cqa_grader_site.components.install</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/install.rs"><code>crates/site/src/components/install.rs</code></a></p>
+<h3>Uses</h3>
+<table><thead><tr><th>Kind</th><th>Target</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.code_block">cqa_grader_site.components.code_block</a></td><td>CodeBlock</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.snippets">cqa_grader_site.snippets</a></td><td>snippets</td><td></td></tr>
+<tr><td>calls</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.version">cqa_grader_site.version</a></td><td>is_dev</td><td></td></tr>
+</tbody></table>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.app">cqa_grader_site.app</a></td><td>Install</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components.roadmap">
+<h2>roadmap <small>cqa_grader_site.components.roadmap</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/roadmap.rs"><code>crates/site/src/components/roadmap.rs</code></a></p>
+<h3>Uses</h3>
+<table><thead><tr><th>Kind</th><th>Target</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>names</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.icons_">cqa_grader_site.components.icons</a></td><td>BOX, TICK, icons</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.links">cqa_grader_site.links</a></td><td>CHANGELOG, ISSUES, SOURCE</td><td></td></tr>
+<tr><td>calls</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.roadmap">cqa_grader_site.roadmap</a></td><td>Criterion, Horizon, Item, Roadmap, Status, current_url, roadmap</td><td></td></tr>
+<tr><td>calls</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.version">cqa_grader_site.version</a></td><td>fetch_json, is_dev</td><td></td></tr>
+</tbody></table>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.app">cqa_grader_site.app</a></td><td>Roadmap</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.components.three_uses">
+<h2>three_uses <small>cqa_grader_site.components.three_uses</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/components/three_uses.rs"><code>crates/site/src/components/three_uses.rs</code></a></p>
+<h3>Uses</h3>
+<table><thead><tr><th>Kind</th><th>Target</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.links">cqa_grader_site.links</a></td><td>N_AND_M, ONTOLOGY_TEMPLATE</td><td></td></tr>
+</tbody></table>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.app">cqa_grader_site.app</a></td><td>ThreeUses</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.cqa_grader_site">
+<h2>cqa-grader-site <small>cqa_grader_site.cqa-grader-site</small></h2>
+<p class="meta"><span class="tag">bin</span> · <a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/main.rs"><code>crates/site/src/main.rs</code></a></p>
+<h3>Uses</h3>
+<table><thead><tr><th>Kind</th><th>Target</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>names</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.app">cqa_grader_site.app</a></td><td>App</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.links">
+<h2>links <small>cqa_grader_site.links</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/links.rs"><code>crates/site/src/links.rs</code></a></p>
+<p>Where the page links to, in one place.</p>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.dogfood_banner">cqa_grader_site.components.dogfood_banner</a></td><td>CI_RUNS, ONTOLOGY_TEMPLATE</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.footer">cqa_grader_site.components.footer</a></td><td>ARCHITECTURE, ASBUILT, CQA_SCHEMA, CRATES_IO, DOCS_RS, GITHUB</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.hero">cqa_grader_site.components.hero</a></td><td>ARCHITECTURE, CI_BADGE, CQA_SCHEMA, CRATES_IO, DOCS_RS, GITHUB</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.how_it_works">cqa_grader_site.components.how_it_works</a></td><td>CQA_SCHEMA</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap">cqa_grader_site.components.roadmap</a></td><td>CHANGELOG, ISSUES, SOURCE</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.three_uses">cqa_grader_site.components.three_uses</a></td><td>N_AND_M, ONTOLOGY_TEMPLATE</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.roadmap">
+<h2>roadmap <small>cqa_grader_site.roadmap</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/roadmap.rs"><code>crates/site/src/roadmap.rs</code></a></p>
+<p>The roadmap as data, in <code>public/roadmap.json</code>: Now (the next release,
+with each item's status), Next and Later. Trunk copies the file into
+every build, so main's copy is published at <code>/cqa-grader/dev/roadmap.json</code>.
+The dev build shows its own copy, which is main's; every release build
+fetches the dev one, so whichever version a visitor views, the roadmap
+is the current one, and shows the copy compiled in here only if that
+fetch fails. Moving an item is an edit to the file, made in the commit
+that does the work.</p>
+<h3>Uses</h3>
+<table><thead><tr><th>Kind</th><th>Target</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>calls</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.version">cqa_grader_site.version</a></td><td>prefix</td><td></td></tr>
+</tbody></table>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>calls</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap">cqa_grader_site.components.roadmap</a></td><td>Criterion, Horizon, Item, Roadmap, Status, current_url, roadmap</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.snippets">
+<h2>snippets <small>cqa_grader_site.snippets</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/snippets.rs"><code>crates/site/src/snippets.rs</code></a></p>
+<p>Syntax-highlighted code snippets, generated at build time by <code>build.rs</code> from
+the files in <code>snippets/</code>. Each constant holds highlighted inner HTML
+(token spans with inline colors) rendered via <code>inner_html</code>.</p>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.example">cqa_grader_site.components.example</a></td><td>snippets</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.features">cqa_grader_site.components.features</a></td><td>snippets</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.how_it_works">cqa_grader_site.components.how_it_works</a></td><td>snippets</td><td></td></tr>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.install">cqa_grader_site.components.install</a></td><td>snippets</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.theme">
+<h2>theme <small>cqa_grader_site.theme</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/theme.rs"><code>crates/site/src/theme.rs</code></a></p>
+<p>The site's look as pyle takes it: the board palette from <code>brand/</code>, for
+the components pyle draws. Tailwind's copy of the same palette is the
+<code>@theme</code> block in <code>input.css</code>.</p>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.app">cqa_grader_site.app</a></td><td>THEME</td><td></td></tr>
+</tbody></table>
+</section>
+<section id="cqa_grader_site.version">
+<h2>version <small>cqa_grader_site.version</small></h2>
+<p class="meta"><a href="https://github.com/padamson/cqa-grader/blob/main/crates/site/src/version.rs"><code>crates/site/src/version.rs</code></a></p>
+<p>The build's version identity, the one place the site's path prefix is
+spelled, and the fetch of the files the deploy shares between versions.
+<code>build.rs</code> injects <code>SITE_VERSION</code>; the deploy serves every snapshot
+under <code>/cqa-grader/&lt;dev|vX.Y.Z&gt;/</code> (project Pages), and only what reads a
+shared file (pyle's switcher, through <code>prefix()</code>, and the roadmap's
+data) needs to know that: every other asset path is relative.</p>
+<h3>Used by</h3>
+<table><thead><tr><th>Kind</th><th>Source</th><th>Items</th><th>Technology</th></tr></thead><tbody>
+<tr><td>uses</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.app">cqa_grader_site.app</a></td><td>DEV_NOTICE, current, prefix</td><td></td></tr>
+<tr><td>calls</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.footer">cqa_grader_site.components.footer</a></td><td>is_dev</td><td></td></tr>
+<tr><td>calls</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.hero">cqa_grader_site.components.hero</a></td><td>is_dev</td><td></td></tr>
+<tr><td>calls</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.install">cqa_grader_site.components.install</a></td><td>is_dev</td><td></td></tr>
+<tr><td>calls</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.components.roadmap">cqa_grader_site.components.roadmap</a></td><td>fetch_json, is_dev</td><td></td></tr>
+<tr><td>calls</td><td><a href="../containers/cqa_grader_site.html#cqa_grader_site.roadmap">cqa_grader_site.roadmap</a></td><td>prefix</td><td></td></tr>
+</tbody></table>
+</section>
+</main>
+<footer>Built with <a href="https://padamson.github.io/asbuilt/">asbuilt</a> v0.4.0</footer>
+</body>
+</html>
