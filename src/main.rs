@@ -101,24 +101,12 @@ struct Judge {
     /// question must pass.
     #[arg(long, value_enum)]
     allow: Vec<Allow>,
-    /// Superseded by `--allow`. Kept, hidden, until
-    /// ontology-authoring-template's CI and book stop passing
-    /// `--require no-wrong-answers`.
-    #[arg(long, value_enum, hide = true, conflicts_with = "allow")]
-    require: Option<Require>,
     /// How to print the report.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
     /// Also write the report as JSON to this path.
     #[arg(long)]
     report: Option<PathBuf>,
-}
-
-/// The superseded `--require` values, as the `--allow` sets they meant.
-#[derive(Clone, Copy, ValueEnum)]
-enum Require {
-    Answered,
-    NoWrongAnswers,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -148,8 +136,6 @@ fn run() -> Result<ExitCode> {
             save_trace,
             ..
         } => {
-            // First, so a superseded flag is warned about even when the
-            // inputs turn out unusable.
             let allowed = judge.allowed();
             let b = benchmark.read()?;
             let r = match trace {
@@ -235,24 +221,9 @@ fn over(stated: BTreeSet<Graph>, given: Option<Graph>) -> Result<(BTreeSet<Graph
 }
 
 impl Judge {
-    /// What the grade lets through, from `--allow` or the superseded
-    /// `--require`.
+    /// What the grade lets through, from `--allow`.
     fn allowed(&self) -> Allowed {
-        let Some(require) = self.require else {
-            return Allowed::new(self.allow.iter().copied());
-        };
-        let (allowed, advice) = match require {
-            Require::NoWrongAnswers => (
-                Allowed::new([Allow::Unanswered, Allow::OverLimit]),
-                "--require is superseded; use --allow unanswered --allow over-limit",
-            ),
-            Require::Answered => (
-                Allowed::default(),
-                "--require answered is the default; drop it",
-            ),
-        };
-        eprintln!("warning: {advice}");
-        allowed
+        Allowed::new(self.allow.iter().copied())
     }
 
     /// Print and write `r`, and exit 1 unless it passed.
@@ -310,8 +281,8 @@ fn write_trace(trace: &Trace, path: &Path) -> Result<()> {
 mod tests {
     use super::*;
 
-    /// `grade` with `flags`, as parsed.
-    fn parse(flags: &[&str]) -> Result<Cli, clap::Error> {
+    /// What `grade` with `flags` allows.
+    fn allowed(flags: &[&str]) -> Allowed {
         let args = [
             "cqa-grader",
             "grade",
@@ -320,12 +291,10 @@ mod tests {
             "--trace",
             "t.json",
         ];
-        Cli::try_parse_from(args.iter().chain(flags))
-    }
-
-    /// What `grade` with `flags` allows.
-    fn allowed(flags: &[&str]) -> Allowed {
-        match parse(flags).unwrap().command {
+        match Cli::try_parse_from(args.iter().chain(flags))
+            .unwrap()
+            .command
+        {
             Command::Grade { judge, .. } => judge.allowed(),
             _ => unreachable!("parsed a grade"),
         }
@@ -341,29 +310,6 @@ mod tests {
         assert_eq!(
             allowed(&["--allow", "over-limit", "--allow", "unanswered"]),
             Allowed::new([Allow::Unanswered, Allow::OverLimit])
-        );
-    }
-
-    #[test]
-    fn the_superseded_require_values_allow_what_they_meant() {
-        // Retire with the flag (see `Judge::require`).
-        assert_eq!(
-            allowed(&["--require", "no-wrong-answers"]),
-            allowed(&["--allow", "unanswered", "--allow", "over-limit"])
-        );
-        assert_eq!(allowed(&["--require", "answered"]), Allowed::default());
-    }
-
-    #[test]
-    fn require_beside_allow_is_refused() {
-        // Which would win is not obvious, so neither does.
-        let err = parse(&["--allow", "unanswered", "--require", "answered"])
-            .err()
-            .expect("refused");
-        assert_eq!(
-            err.kind(),
-            clap::error::ErrorKind::ArgumentConflict,
-            "{err}"
         );
     }
 

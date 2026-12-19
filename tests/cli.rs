@@ -110,35 +110,6 @@ fn grading_the_baseline_in_one_run_matches_baseline_then_grade() {
 }
 
 #[test]
-fn the_superseded_require_flag_warns_and_names_its_replacement() {
-    // Retire with the flag, once ontology-authoring-template's CI and book
-    // pass `--allow unanswered`.
-    let dir = tempdir();
-    let trace = baseline_trace(&dir, &[&common::fixture_path("wine.ttl")]);
-    grade_cmd(&trace)
-        .args(["--require", "no-wrong-answers"])
-        .assert()
-        .code(0)
-        .stderr(predicate::str::contains("--allow unanswered"));
-}
-
-#[test]
-fn the_superseded_require_flag_warns_before_unusable_input_is_refused() {
-    let dir = tempdir();
-    cli()
-        .args([
-            "grade",
-            "--benchmark",
-            dir.join("missing.ttl").to_str().unwrap(),
-        ])
-        .args(["--trace", dir.join("missing.json").to_str().unwrap()])
-        .args(["--require", "answered"])
-        .assert()
-        .code(2)
-        .stderr(predicate::str::contains("--require answered"));
-}
-
-#[test]
 fn grading_from_the_yaml_matches_grading_from_the_turtle() {
     // The baseline's trace, so the reports hold both a pass and an
     // unanswered negative.

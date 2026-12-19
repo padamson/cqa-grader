@@ -142,9 +142,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   question, so the baseline passes over wine with it. The report records
   what was allowed, and the text report names it in its header, the
   outcome in its verdict column, and each failed check the grade allows
-  as `(allowed)`. `--require`, an earlier spelling, still reads, with a
-  warning: `no-wrong-answers` as `--allow unanswered --allow over-limit`,
-  and `answered` as allowing nothing.
+  as `(allowed)`.
 - Unusable input is refused with exit code 2 rather than graded: a
   benchmark question missing its id, text or ground truth, two questions
   sharing an id, a closed-world negative with no unconnected anchors, a
