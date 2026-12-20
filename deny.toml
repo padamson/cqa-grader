@@ -18,11 +18,6 @@ feature-depth = 1
 # and the daily advisory monitor all run cargo-lockpatrol, which reads it
 # here, so nothing mirrors this list and nothing can drift from it.
 ignore = [
-    # quick-xml 0.37 via oxigraph's RDF/XML reader and SPARQL results
-    # parsers; this crate reads Turtle only. Retire when oxigraph moves
-    # to quick-xml >= 0.41.
-    "RUSTSEC-2026-0194",
-    "RUSTSEC-2026-0195",
     # crates/site only, and only at compile time; none reaches the WASM
     # bundle. All three are unmaintained notices with no safe upgrade.
     # paste: a proc-macro leptos uses. Retire when leptos drops it.
