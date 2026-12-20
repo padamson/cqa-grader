@@ -261,6 +261,12 @@ user-id = 3618 # David Tolnay (dtolnay)
 start = "2019-04-23"
 end = "2027-10-17"
 
+[[trusted.quick-xml]]
+criteria = "safe-to-deploy"
+user-id = 129150
+start = "2026-08-22"
+end = "2027-12-19"
+
 [[trusted.ref-cast]]
 criteria = "safe-to-deploy"
 user-id = 3618 # David Tolnay (dtolnay)
