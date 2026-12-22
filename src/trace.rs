@@ -48,12 +48,10 @@ pub struct System {
 #[serde(deny_unknown_fields)]
 pub struct Graph {
     /// The dataset, as the benchmark's target names it: the `cqa:dataset`
-    /// of a `cqa:target_datasets` entry, or cqa 0.1's
-    /// `cqa:target_dataset` (for wine, `worked-example`).
+    /// of a `cqa:target_datasets` entry (for wine, `worked-example`).
     pub dataset: String,
-    /// The dataset's version, as the entry's `pav:version` or cqa 0.1's
-    /// `cqa:target_dataset_version` gives it. A pre-release (`0.2.1-dev`)
-    /// is graded as its release (`0.2.1`).
+    /// The dataset's version, as the entry's `pav:version` gives it. A
+    /// pre-release (`0.2.1-dev`) is graded as its release (`0.2.1`).
     pub dataset_version: String,
 }
 
@@ -233,7 +231,7 @@ pub struct Trace {
     /// graph, and of which `0.1` has no `sequence`.
     pub trace_format: String,
     /// The `cqa:id` of the benchmark these attempts answer (for wine,
-    /// `wine-benchmark`).
+    /// `https://w3id.org/wine-linkml/benchmark`).
     pub benchmark: String,
     /// The graphs the attempts were made over, one per dataset. Grading
     /// refuses a trace whose graphs are not the benchmark's targets, since
@@ -280,7 +278,7 @@ struct TraceJson {
     /// graph in `graph`, and of which `0.1` has no `sequence`.
     trace_format: String,
     /// The `cqa:id` of the benchmark these attempts answer (for wine,
-    /// `wine-benchmark`).
+    /// `https://w3id.org/wine-linkml/benchmark`).
     benchmark: String,
     /// The graph the attempts were made over, in formats `0.1` and `0.2`.
     #[serde(default, skip_serializing_if = "Option::is_none")]

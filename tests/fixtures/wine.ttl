@@ -1,10 +1,10 @@
 PREFIX cco: <https://www.commoncoreontologies.org/>
 PREFIX linkml: <https://w3id.org/linkml/>
 PREFIX obo: <http://purl.obolibrary.org/obo/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX wine: <https://w3id.org/wine-linkml/>
 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX owl: <http://www.w3.org/2002/07/owl#>
 PREFIX dcat: <http://www.w3.org/ns/dcat#>
 PREFIX dcterms: <http://purl.org/dc/terms/>
@@ -12,18 +12,22 @@ PREFIX dcterms: <http://purl.org/dc/terms/>
 [] a dcat:Dataset;
   dcterms:conformsTo <https://w3id.org/wine-linkml/>;
   dcterms:identifier "worked-example";
-  dcat:version "0.2.1".
+  dcat:version "0.3.0".
 
 <https://w3id.org/wine-linkml/> a owl:Ontology;
   dcterms:license <https://creativecommons.org/licenses/by/4.0/>;
   rdfs:comment "An ontology of food and wine: the kinds of wine, the foods they\naccompany, and the characteristics that make a wine appropriate for a\ndish. It is built for applications that recommend good wine-and-food\npairings.";
-  owl:versionIRI wine:0.2.1;
-  owl:versionInfo "0.2.1".
+  owl:versionIRI wine:0.3.0;
+  owl:versionInfo "0.3.0".
 
 wine:BodyEnum a owl:Class;
   rdfs:comment "The palate-weight classifications of a wine.";
   rdfs:label "BodyEnum";
-  owl:oneOf <https://w3id.org/wine-linkml/BodyEnum/valuecell0>.
+  owl:oneOf (
+      <https://w3id.org/wine-linkml/BodyEnum#full>
+      <https://w3id.org/wine-linkml/BodyEnum#light>
+      <https://w3id.org/wine-linkml/BodyEnum#medium>
+    ).
 
 <https://w3id.org/wine-linkml/BodyEnum#full> a owl:NamedIndividual,
     wine:BodyEnum;
@@ -40,22 +44,14 @@ wine:BodyEnum a owl:Class;
   rdfs:comment "Intermediate perceived weight on the palate.";
   rdfs:label "medium".
 
-<https://w3id.org/wine-linkml/BodyEnum/valuecell0>
-  rdf:first <https://w3id.org/wine-linkml/BodyEnum#full>;
-  rdf:rest <https://w3id.org/wine-linkml/BodyEnum/valuecell1>.
-
-<https://w3id.org/wine-linkml/BodyEnum/valuecell1>
-  rdf:first <https://w3id.org/wine-linkml/BodyEnum#light>;
-  rdf:rest <https://w3id.org/wine-linkml/BodyEnum/valuecell2>.
-
-<https://w3id.org/wine-linkml/BodyEnum/valuecell2>
-  rdf:first <https://w3id.org/wine-linkml/BodyEnum#medium>;
-  rdf:rest ().
-
 wine:FlavorEnum a owl:Class;
   rdfs:comment "The taste-and-aroma intensity classifications of a wine.";
   rdfs:label "FlavorEnum";
-  owl:oneOf <https://w3id.org/wine-linkml/FlavorEnum/valuecell0>.
+  owl:oneOf (
+      <https://w3id.org/wine-linkml/FlavorEnum#delicate>
+      <https://w3id.org/wine-linkml/FlavorEnum#moderate>
+      <https://w3id.org/wine-linkml/FlavorEnum#strong>
+    ).
 
 <https://w3id.org/wine-linkml/FlavorEnum#delicate> a owl:NamedIndividual,
     wine:FlavorEnum;
@@ -71,18 +67,6 @@ wine:FlavorEnum a owl:Class;
     wine:FlavorEnum;
   rdfs:comment "A pronounced, high-intensity impression.";
   rdfs:label "strong".
-
-<https://w3id.org/wine-linkml/FlavorEnum/valuecell0>
-  rdf:first <https://w3id.org/wine-linkml/FlavorEnum#delicate>;
-  rdf:rest <https://w3id.org/wine-linkml/FlavorEnum/valuecell1>.
-
-<https://w3id.org/wine-linkml/FlavorEnum/valuecell1>
-  rdf:first <https://w3id.org/wine-linkml/FlavorEnum#moderate>;
-  rdf:rest <https://w3id.org/wine-linkml/FlavorEnum/valuecell2>.
-
-<https://w3id.org/wine-linkml/FlavorEnum/valuecell2>
-  rdf:first <https://w3id.org/wine-linkml/FlavorEnum#strong>;
-  rdf:rest ().
 
 wine:Food a owl:Class;
   rdfs:comment "A kind of food or dish that a wine can be recommended for, such as a seafood dish or grilled meat.";
@@ -102,7 +86,11 @@ wine:PairingRecommendation a owl:Class;
 wine:SugarEnum a owl:Class;
   rdfs:comment "The residual-sugar classifications of a wine.";
   rdfs:label "SugarEnum";
-  owl:oneOf <https://w3id.org/wine-linkml/SugarEnum/valuecell0>.
+  owl:oneOf (
+      <https://w3id.org/wine-linkml/SugarEnum#dry>
+      <https://w3id.org/wine-linkml/SugarEnum#off-dry>
+      <https://w3id.org/wine-linkml/SugarEnum#sweet>
+    ).
 
 <https://w3id.org/wine-linkml/SugarEnum#dry> a owl:NamedIndividual,
     wine:SugarEnum;
@@ -119,22 +107,15 @@ wine:SugarEnum a owl:Class;
   rdfs:comment "Clearly perceptible residual sugar.";
   rdfs:label "sweet".
 
-<https://w3id.org/wine-linkml/SugarEnum/valuecell0>
-  rdf:first <https://w3id.org/wine-linkml/SugarEnum#dry>;
-  rdf:rest <https://w3id.org/wine-linkml/SugarEnum/valuecell1>.
-
-<https://w3id.org/wine-linkml/SugarEnum/valuecell1>
-  rdf:first <https://w3id.org/wine-linkml/SugarEnum#off-dry>;
-  rdf:rest <https://w3id.org/wine-linkml/SugarEnum/valuecell2>.
-
-<https://w3id.org/wine-linkml/SugarEnum/valuecell2>
-  rdf:first <https://w3id.org/wine-linkml/SugarEnum#sweet>;
-  rdf:rest ().
-
 wine:VerdictEnum a owl:Class;
   rdfs:comment "The quality classifications an assessment can render.";
   rdfs:label "VerdictEnum";
-  owl:oneOf <https://w3id.org/wine-linkml/VerdictEnum/valuecell0>.
+  owl:oneOf (
+      <https://w3id.org/wine-linkml/VerdictEnum#average>
+      <https://w3id.org/wine-linkml/VerdictEnum#exceptional>
+      <https://w3id.org/wine-linkml/VerdictEnum#good>
+      <https://w3id.org/wine-linkml/VerdictEnum#poor>
+    ).
 
 <https://w3id.org/wine-linkml/VerdictEnum#average> a owl:NamedIndividual,
     wine:VerdictEnum;
@@ -155,22 +136,6 @@ wine:VerdictEnum a owl:Class;
     wine:VerdictEnum;
   rdfs:comment "Below typical quality.";
   rdfs:label "poor".
-
-<https://w3id.org/wine-linkml/VerdictEnum/valuecell0>
-  rdf:first <https://w3id.org/wine-linkml/VerdictEnum#average>;
-  rdf:rest <https://w3id.org/wine-linkml/VerdictEnum/valuecell1>.
-
-<https://w3id.org/wine-linkml/VerdictEnum/valuecell1>
-  rdf:first <https://w3id.org/wine-linkml/VerdictEnum#exceptional>;
-  rdf:rest <https://w3id.org/wine-linkml/VerdictEnum/valuecell2>.
-
-<https://w3id.org/wine-linkml/VerdictEnum/valuecell2>
-  rdf:first <https://w3id.org/wine-linkml/VerdictEnum#good>;
-  rdf:rest <https://w3id.org/wine-linkml/VerdictEnum/valuecell3>.
-
-<https://w3id.org/wine-linkml/VerdictEnum/valuecell3>
-  rdf:first <https://w3id.org/wine-linkml/VerdictEnum#poor>;
-  rdf:rest ().
 
 wine:VintageAssessment a owl:Class;
   rdfs:comment "A sourced judgment of the quality of a vintage-specific wine kind, such as a vintage chart's verdict on a year's harvest.";
@@ -194,7 +159,11 @@ wine:WineCatalog a owl:Class;
 wine:WineColorEnum a owl:Class;
   rdfs:comment "The hue classifications a wine kind can present.";
   rdfs:label "WineColorEnum";
-  owl:oneOf <https://w3id.org/wine-linkml/WineColorEnum/valuecell0>.
+  owl:oneOf (
+      <https://w3id.org/wine-linkml/WineColorEnum#red>
+      <https://w3id.org/wine-linkml/WineColorEnum#ros%C3%A9>
+      <https://w3id.org/wine-linkml/WineColorEnum#white>
+    ).
 
 <https://w3id.org/wine-linkml/WineColorEnum#red> a owl:NamedIndividual,
     wine:WineColorEnum;
@@ -211,18 +180,6 @@ wine:WineColorEnum a owl:Class;
   rdfs:comment "Fermented with minimal skin contact, typically from pale-skinned grapes.";
   rdfs:label "white".
 
-<https://w3id.org/wine-linkml/WineColorEnum/valuecell0>
-  rdf:first <https://w3id.org/wine-linkml/WineColorEnum#red>;
-  rdf:rest <https://w3id.org/wine-linkml/WineColorEnum/valuecell1>.
-
-<https://w3id.org/wine-linkml/WineColorEnum/valuecell1>
-  rdf:first <https://w3id.org/wine-linkml/WineColorEnum#ros%C3%A9>;
-  rdf:rest <https://w3id.org/wine-linkml/WineColorEnum/valuecell2>.
-
-<https://w3id.org/wine-linkml/WineColorEnum/valuecell2>
-  rdf:first <https://w3id.org/wine-linkml/WineColorEnum#white>;
-  rdf:rest ().
-
 wine:WineRegion a owl:Class;
   rdfs:comment "A geographic wine-growing region, such as Napa or Bordeaux.";
   rdfs:label "WineRegion";
@@ -236,8 +193,7 @@ wine:Winery a owl:Class;
 wine:beaujolais a owl:NamedIndividual,
     wine:WineRegion;
   rdfs:label "Beaujolais";
-  wine:id "beaujolais";
-  wine:name "Beaujolais".
+  wine:id "beaujolais".
 
 wine:body a owl:ObjectProperty;
   rdfs:comment "The perceived weight and fullness of a wine kind on the palate, driven by alcohol, extract, and residual sugar.";
@@ -247,8 +203,7 @@ wine:body a owl:ObjectProperty;
 wine:bordeaux-region a owl:NamedIndividual,
     wine:WineRegion;
   rdfs:label "Bordeaux";
-  wine:id "bordeaux-region";
-  wine:name "Bordeaux".
+  wine:id "bordeaux-region".
 
 wine:bordeaux-wine a owl:NamedIndividual,
     wine:Wine;
@@ -259,7 +214,6 @@ wine:bordeaux-wine a owl:NamedIndividual,
   wine:id "bordeaux-wine";
   wine:made_from_grape wine:cabernet-sauvignon-grape,
     wine:merlot;
-  wine:name "Bordeaux";
   wine:region wine:bordeaux-region;
   wine:sugar <https://w3id.org/wine-linkml/SugarEnum#dry>.
 
@@ -271,26 +225,22 @@ wine:cabernet-sauvignon a owl:NamedIndividual,
   wine:flavor <https://w3id.org/wine-linkml/FlavorEnum#strong>;
   wine:id "cabernet-sauvignon";
   wine:made_from_grape wine:cabernet-sauvignon-grape;
-  wine:name "Cabernet Sauvignon";
   wine:sugar <https://w3id.org/wine-linkml/SugarEnum#dry>.
 
 wine:cabernet-sauvignon-grape a owl:NamedIndividual,
     wine:Grape;
   rdfs:label "Cabernet Sauvignon";
-  wine:id "cabernet-sauvignon-grape";
-  wine:name "Cabernet Sauvignon".
+  wine:id "cabernet-sauvignon-grape".
 
 wine:chardonnay a owl:NamedIndividual,
     wine:Grape;
   rdfs:label "Chardonnay";
-  wine:id "chardonnay";
-  wine:name "Chardonnay".
+  wine:id "chardonnay".
 
 wine:chateau-morgon a owl:NamedIndividual,
     wine:Winery;
   rdfs:label "Chateau Morgon";
-  wine:id "chateau-morgon";
-  wine:name "Chateau Morgon".
+  wine:id "chateau-morgon".
 
 wine:chateau-morgon-beaujolais a owl:NamedIndividual,
     wine:Wine;
@@ -301,7 +251,6 @@ wine:chateau-morgon-beaujolais a owl:NamedIndividual,
   wine:id "chateau-morgon-beaujolais";
   wine:made_from_grape wine:gamay;
   wine:maker wine:chateau-morgon;
-  wine:name "Chateau Morgon Beaujolais";
   wine:region wine:beaujolais;
   wine:sugar <https://w3id.org/wine-linkml/SugarEnum#dry>.
 
@@ -314,6 +263,12 @@ wine:confidence a owl:DatatypeProperty;
   rdfs:comment "How strongly the source backs the judgment, from 0 to 1.";
   rdfs:label "confidence";
   rdfs:range xsd:float.
+
+wine:description a owl:DatatypeProperty;
+  rdfs:comment "What the catalog holds and what it is for.";
+  rdfs:domain wine:WineCatalog;
+  rdfs:label "description";
+  rdfs:range xsd:string.
 
 wine:flavor a owl:ObjectProperty;
   rdfs:comment "The intensity of the taste and aroma impression a wine kind makes.";
@@ -334,8 +289,7 @@ wine:foods a owl:ObjectProperty;
 wine:gamay a owl:NamedIndividual,
     wine:Grape;
   rdfs:label "Gamay";
-  wine:id "gamay";
-  wine:name "Gamay".
+  wine:id "gamay".
 
 wine:grapes a owl:ObjectProperty;
   rdfs:comment "The grape varieties in this catalog.";
@@ -346,14 +300,12 @@ wine:grapes a owl:ObjectProperty;
 wine:grenache a owl:NamedIndividual,
     wine:Grape;
   rdfs:label "Grenache";
-  wine:id "grenache";
-  wine:name "Grenache".
+  wine:id "grenache".
 
 wine:grilled-meat a owl:NamedIndividual,
     wine:Food;
   rdfs:label "Grilled meat";
-  wine:id "grilled-meat";
-  wine:name "Grilled meat".
+  wine:id "grilled-meat".
 
 wine:id a owl:DatatypeProperty;
   rdfs:comment "The short, stable identifier a record is referenced by within a catalog.";
@@ -368,7 +320,6 @@ wine:late-harvest-riesling a owl:NamedIndividual,
   wine:flavor <https://w3id.org/wine-linkml/FlavorEnum#strong>;
   wine:id "late-harvest-riesling";
   wine:made_from_grape wine:riesling;
-  wine:name "Late Harvest Riesling";
   wine:region wine:mosel;
   wine:sugar <https://w3id.org/wine-linkml/SugarEnum#sweet>.
 
@@ -385,14 +336,12 @@ wine:maker a owl:ObjectProperty;
 wine:merlot a owl:NamedIndividual,
     wine:Grape;
   rdfs:label "Merlot";
-  wine:id "merlot";
-  wine:name "Merlot".
+  wine:id "merlot".
 
 wine:mosel a owl:NamedIndividual,
     wine:WineRegion;
   rdfs:label "Mosel";
-  wine:id "mosel";
-  wine:name "Mosel".
+  wine:id "mosel".
 
 wine:mosel-riesling a owl:NamedIndividual,
     wine:Wine;
@@ -402,26 +351,18 @@ wine:mosel-riesling a owl:NamedIndividual,
   wine:flavor <https://w3id.org/wine-linkml/FlavorEnum#moderate>;
   wine:id "mosel-riesling";
   wine:made_from_grape wine:riesling;
-  wine:name "Mosel Riesling";
   wine:region wine:mosel;
   wine:sugar <https://w3id.org/wine-linkml/SugarEnum#off-dry>.
-
-wine:name a owl:DatatypeProperty;
-  rdfs:comment "The name by which a kind, place, producer, or recommendation is known. Every class carries it.";
-  rdfs:label "name";
-  rdfs:range xsd:string.
 
 wine:napa a owl:NamedIndividual,
     wine:WineRegion;
   rdfs:label "Napa Valley";
-  wine:id "napa";
-  wine:name "Napa Valley".
+  wine:id "napa".
 
 wine:napa-cellars a owl:NamedIndividual,
     wine:Winery;
   rdfs:label "Napa Cellars";
-  wine:id "napa-cellars";
-  wine:name "Napa Cellars".
+  wine:id "napa-cellars".
 
 wine:napa-chardonnay a owl:NamedIndividual,
     wine:Wine;
@@ -432,7 +373,6 @@ wine:napa-chardonnay a owl:NamedIndividual,
   wine:id "napa-chardonnay";
   wine:made_from_grape wine:chardonnay;
   wine:maker wine:napa-cellars;
-  wine:name "Napa Chardonnay";
   wine:region wine:napa;
   wine:sugar <https://w3id.org/wine-linkml/SugarEnum#dry>.
 
@@ -445,7 +385,6 @@ wine:napa-zinfandel-2017 a owl:NamedIndividual,
   wine:id "napa-zinfandel-2017";
   wine:made_from_grape wine:zinfandel;
   wine:maker wine:napa-cellars;
-  wine:name "Napa Zinfandel 2017";
   wine:region wine:napa;
   wine:sugar <https://w3id.org/wine-linkml/SugarEnum#dry>;
   wine:vintage wine:vy-2017.
@@ -459,7 +398,6 @@ wine:napa-zinfandel-2018 a owl:NamedIndividual,
   wine:id "napa-zinfandel-2018";
   wine:made_from_grape wine:zinfandel;
   wine:maker wine:napa-cellars;
-  wine:name "Napa Zinfandel 2018";
   wine:region wine:napa;
   wine:sugar <https://w3id.org/wine-linkml/SugarEnum#dry>;
   wine:vintage wine:vy-2018.
@@ -476,10 +414,20 @@ wine:pr-beaujolais-chicken a owl:NamedIndividual,
   wine:confidence "0.7"^^xsd:float;
   wine:food wine:roast-chicken;
   wine:id "pr-beaujolais-chicken";
-  wine:name "Beaujolais with roast chicken";
   wine:rationale "A light-bodied, low-tannin red is versatile enough for white meat; its delicate flavor complements roast chicken rather than masking it.";
   wine:source "Pairing guide";
   wine:wine wine:chateau-morgon-beaujolais.
+
+wine:pr-bordeaux-grilledmeat a owl:NamedIndividual,
+    wine:PairingRecommendation;
+  rdfs:label "Bordeaux with grilled meat";
+  wine:confidence "0.85"^^xsd:float;
+  wine:food wine:grilled-meat;
+  wine:id "pr-bordeaux-grilledmeat";
+  wine:rank 2;
+  wine:rationale "A full-bodied Cabernet-Merlot blend brings firm tannins and a dry finish that match grilled red meat nearly as well as a varietal Cabernet Sauvignon.";
+  wine:source "House sommelier";
+  wine:wine wine:bordeaux-wine.
 
 wine:pr-cabsauv-grilledmeat a owl:NamedIndividual,
     wine:PairingRecommendation;
@@ -487,7 +435,7 @@ wine:pr-cabsauv-grilledmeat a owl:NamedIndividual,
   wine:confidence "0.9"^^xsd:float;
   wine:food wine:grilled-meat;
   wine:id "pr-cabsauv-grilledmeat";
-  wine:name "Cabernet Sauvignon with grilled meat";
+  wine:rank 1;
   wine:rationale "The tannins in a full-bodied Cabernet Sauvignon bind the fats and proteins of grilled red meat, softening the wine and cleansing the palate between bites.";
   wine:source "House sommelier";
   wine:wine wine:cabernet-sauvignon.
@@ -498,16 +446,36 @@ wine:pr-chardonnay-seafood a owl:NamedIndividual,
   wine:confidence "0.85"^^xsd:float;
   wine:food wine:seafood-dish;
   wine:id "pr-chardonnay-seafood";
-  wine:name "Napa Chardonnay with a seafood dish";
   wine:rationale "A crisp white with bright acidity lifts delicate seafood without overwhelming it; the wine's weight matches the dish's.";
   wine:source "House sommelier";
   wine:wine wine:napa-chardonnay.
 
+wine:pr-merlot-grilledmeat a owl:NamedIndividual,
+    wine:PairingRecommendation;
+  rdfs:label "Sterling Vineyards Merlot with grilled meat";
+  wine:confidence "0.8"^^xsd:float;
+  wine:food wine:grilled-meat;
+  wine:id "pr-merlot-grilledmeat";
+  wine:rank 3;
+  wine:rationale "Medium body and softer tannins give a gentler pairing with grilled meat when a less tannic red is preferred.";
+  wine:source "House sommelier";
+  wine:wine wine:sterling-merlot.
+
+wine:pr-napazin-grilledmeat a owl:NamedIndividual,
+    wine:PairingRecommendation;
+  rdfs:label "Napa Zinfandel 2018 with grilled meat";
+  wine:confidence "0.85"^^xsd:float;
+  wine:food wine:grilled-meat;
+  wine:id "pr-napazin-grilledmeat";
+  wine:rank 2;
+  wine:rationale "The full body and strong flavor of the 2018 vintage stand up to the char and smoke of grilled meat, making it an equal second choice beside Bordeaux.";
+  wine:source "House sommelier";
+  wine:wine wine:napa-zinfandel-2018.
+
 wine:provence a owl:NamedIndividual,
     wine:WineRegion;
   rdfs:label "Provence";
-  wine:id "provence";
-  wine:name "Provence".
+  wine:id "provence".
 
 wine:provence-rose a owl:NamedIndividual,
     wine:Wine;
@@ -517,9 +485,13 @@ wine:provence-rose a owl:NamedIndividual,
   wine:flavor <https://w3id.org/wine-linkml/FlavorEnum#delicate>;
   wine:id "provence-rose";
   wine:made_from_grape wine:grenache;
-  wine:name "Provence Rosé";
   wine:region wine:provence;
   wine:sugar <https://w3id.org/wine-linkml/SugarEnum#dry>.
+
+wine:rank a owl:DatatypeProperty;
+  rdfs:comment "Preference order among recommendations for the same dish, with 1 as first choice. Equal values indicate a tie.";
+  rdfs:label "rank";
+  rdfs:range xsd:integer.
 
 wine:rationale a owl:DatatypeProperty;
   rdfs:comment "The reasoning behind a recommendation or a verdict, in prose.";
@@ -540,20 +512,17 @@ wine:regions a owl:ObjectProperty;
 wine:riesling a owl:NamedIndividual,
     wine:Grape;
   rdfs:label "Riesling";
-  wine:id "riesling";
-  wine:name "Riesling".
+  wine:id "riesling".
 
 wine:roast-chicken a owl:NamedIndividual,
     wine:Food;
   rdfs:label "Roast chicken";
-  wine:id "roast-chicken";
-  wine:name "Roast chicken".
+  wine:id "roast-chicken".
 
 wine:seafood-dish a owl:NamedIndividual,
     wine:Food;
   rdfs:label "Seafood dish";
-  wine:id "seafood-dish";
-  wine:name "Seafood dish".
+  wine:id "seafood-dish".
 
 wine:source a owl:DatatypeProperty;
   rdfs:comment "Where a recommendation or assessment comes from (a sommelier, a text, a dataset).";
@@ -569,27 +538,30 @@ wine:sterling-merlot a owl:NamedIndividual,
   wine:id "sterling-merlot";
   wine:made_from_grape wine:merlot;
   wine:maker wine:sterling-vineyards;
-  wine:name "Sterling Vineyards Merlot";
   wine:region wine:napa;
   wine:sugar <https://w3id.org/wine-linkml/SugarEnum#dry>.
 
 wine:sterling-vineyards a owl:NamedIndividual,
     wine:Winery;
   rdfs:label "Sterling Vineyards";
-  wine:id "sterling-vineyards";
-  wine:name "Sterling Vineyards".
+  wine:id "sterling-vineyards".
 
 wine:sugar a owl:ObjectProperty;
   rdfs:comment "The residual sugar a wine kind retains after fermentation, perceived as its sweetness.";
   rdfs:label "sugar";
   rdfs:range wine:SugarEnum.
 
+wine:title a owl:DatatypeProperty;
+  rdfs:comment "The catalog's short title.";
+  rdfs:domain wine:WineCatalog;
+  rdfs:label "title";
+  rdfs:range xsd:string.
+
 wine:va-late-harvest-riesling a owl:NamedIndividual,
     wine:VintageAssessment;
   rdfs:label "Late Harvest Riesling assessment";
   wine:confidence "0.9"^^xsd:float;
   wine:id "va-late-harvest-riesling";
-  wine:name "Late Harvest Riesling assessment";
   wine:rationale "A long, dry autumn let botrytis concentrate the sugars fully, giving a depth and balance that lift the vintage well above its peers.";
   wine:source "Regional vintage chart";
   wine:verdict <https://w3id.org/wine-linkml/VerdictEnum#exceptional>;
@@ -600,7 +572,6 @@ wine:va-napa-zin-2017 a owl:NamedIndividual,
   rdfs:label "Napa Zinfandel 2017 assessment";
   wine:confidence "0.75"^^xsd:float;
   wine:id "va-napa-zin-2017";
-  wine:name "Napa Zinfandel 2017 assessment";
   wine:source "Regional vintage chart";
   wine:verdict <https://w3id.org/wine-linkml/VerdictEnum#average>;
   wine:wine wine:napa-zinfandel-2017.
@@ -610,7 +581,6 @@ wine:va-napa-zin-2018 a owl:NamedIndividual,
   rdfs:label "Napa Zinfandel 2018 assessment";
   wine:confidence "0.8"^^xsd:float;
   wine:id "va-napa-zin-2018";
-  wine:name "Napa Zinfandel 2018 assessment";
   wine:source "Regional vintage chart";
   wine:verdict <https://w3id.org/wine-linkml/VerdictEnum#good>;
   wine:wine wine:napa-zinfandel-2018.
@@ -620,7 +590,6 @@ wine:va-provence-rose a owl:NamedIndividual,
   rdfs:label "Provence Rosé assessment";
   wine:confidence "0.7"^^xsd:float;
   wine:id "va-provence-rose";
-  wine:name "Provence Rosé assessment";
   wine:rationale "A cool, wet growing season left the fruit underripe and the wine thin and short, below the appellation's usual standard.";
   wine:source "Regional vintage chart";
   wine:verdict <https://w3id.org/wine-linkml/VerdictEnum#poor>;
@@ -651,14 +620,12 @@ wine:vintage_years a owl:ObjectProperty;
 wine:vy-2017 a owl:NamedIndividual,
     wine:VintageYear;
   rdfs:label "2017";
-  wine:id "vy-2017";
-  wine:name "2017".
+  wine:id "vy-2017".
 
 wine:vy-2018 a owl:NamedIndividual,
     wine:VintageYear;
   rdfs:label "2018";
-  wine:id "vy-2018";
-  wine:name "2018".
+  wine:id "vy-2018".
 
 wine:wine a owl:ObjectProperty;
   rdfs:comment "The wine kind a recommendation or assessment is about.";
@@ -680,5 +647,4 @@ wine:wines a owl:ObjectProperty;
 wine:zinfandel a owl:NamedIndividual,
     wine:Grape;
   rdfs:label "Zinfandel";
-  wine:id "zinfandel";
-  wine:name "Zinfandel".
+  wine:id "zinfandel".

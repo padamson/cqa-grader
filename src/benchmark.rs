@@ -40,9 +40,7 @@ const CQA: &str = "https://w3id.org/cqa/";
 pub enum AnswerKind {
     /// A value read from a single record.
     Lookup,
-    /// The correct answer is that the graph holds no such record. cqa 0.1
-    /// spelled it `closed-world-negative`, which is still read.
-    #[serde(alias = "closed-world-negative")]
+    /// The correct answer is that the graph holds no such record.
     ClosedWorldNegative,
     /// Two or more records set against each other on a shared slot.
     Comparison,
@@ -132,9 +130,8 @@ pub struct Benchmark {
     pub target_schema: String,
     /// The version of that schema the anchors were written against.
     pub target_schema_version: String,
-    /// The datasets the anchors resolve in, each at its version: the
-    /// entries of cqa 0.2's `target_datasets`, or cqa 0.1's one
-    /// `target_dataset` at its `target_dataset_version`.
+    /// The datasets the anchors resolve in, each at its version
+    /// (`target_datasets`).
     pub target_datasets: BTreeSet<Graph>,
     /// The limits it sets on what any answer may cost.
     pub limits: Limits,
@@ -146,12 +143,12 @@ pub struct Benchmark {
 /// unless the benchmark sets it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct Limits {
-    /// The most records an answer may retrieve for any one question (cqa
-    /// 0.2's `retrieval_budget`).
+    /// The most records an answer may retrieve for any one question
+    /// (`retrieval_budget`).
     pub retrieval_budget: Option<usize>,
     /// The least share of the records an answer cites that must be among
-    /// its question's anchors (cqa 0.2's `citation_precision_floor`). An
-    /// answer that cites nothing is not held to it.
+    /// its question's anchors (`citation_precision_floor`). An answer that
+    /// cites nothing is not held to it.
     pub citation_precision_floor: Option<f64>,
 }
 
@@ -247,17 +244,18 @@ pub enum Refusal {
         /// The dataset.
         dataset: String,
     },
-    /// A benchmark that names no target in either shape.
+    /// A Turtle benchmark that still carries one of the slots cqa 0.1
+    /// named its target in. The LinkML source is refused for the same
+    /// slot as a field cqa's schema does not declare.
     #[error(
-        "{0}: no target; give `target_datasets` (cqa 0.2), or `target_dataset` and \
-         `target_dataset_version` (cqa 0.1)"
+        "{benchmark}: `{slot}` is cqa 0.1's; a benchmark names its targets in `target_datasets`"
     )]
-    NoTarget(String),
-    /// A benchmark that names its target both as cqa 0.2 does
-    /// (`target_datasets`) and as cqa 0.1 did (`target_dataset`,
-    /// `target_dataset_version`).
-    #[error("{0}: names its target in both `target_datasets` and `target_dataset`; keep one")]
-    TwoTargetShapes(String),
+    RetiredTargetSlot {
+        /// The benchmark's id.
+        benchmark: String,
+        /// The slot.
+        slot: &'static str,
+    },
     /// Two questions share an id.
     #[error("{0}: more than one question has this id")]
     DuplicateQuestion(String),
@@ -526,9 +524,8 @@ impl Benchmark {
                     .map(|v| expand_curie_or_verbatim(&loaded.schema, v))
                     .collect())
             };
-            // The schema the benchmark is read against says how a kind is
-            // spelled, so cqa 0.1's spelling is no kind under cqa 0.2, nor
-            // 0.2's under 0.1.
+            // The load checks no value against its enum, so a kind the
+            // schema read against does not permit is refused here.
             let permitted = |name: &str| {
                 loaded
                     .schema
@@ -577,14 +574,7 @@ impl Benchmark {
                 })
             })
             .collect();
-        let target_datasets = targets(
-            &id,
-            (
-                single(benchmark, "target_dataset")?,
-                single(benchmark, "target_dataset_version")?,
-            ),
-            entries,
-        )?;
+        let target_datasets = targets(&id, entries)?;
 
         // The pins before the limits, as the Turtle reader reads them, so a
         // key with a bad limit and a missing pin is refused alike.
@@ -609,12 +599,10 @@ impl Benchmark {
             store,
             &format!(
                 "PREFIX cqa: <{CQA}>
-                 SELECT ?b ?id ?name ?ts ?tsv ?td ?tdv WHERE {{
+                 SELECT ?b ?id ?name ?ts ?tsv WHERE {{
                    ?b a cqa:Benchmark ; cqa:id ?id .
                    OPTIONAL {{ ?b cqa:target_schema ?ts }}
                    OPTIONAL {{ ?b cqa:target_schema_version ?tsv }}
-                   OPTIONAL {{ ?b cqa:target_dataset ?td }}
-                   OPTIONAL {{ ?b cqa:target_dataset_version ?tdv }}
                    OPTIONAL {{ ?b cqa:name ?name }}
                    FILTER(isIRI(?b))
                  }}"
@@ -641,7 +629,7 @@ impl Benchmark {
             .into());
         }
         let id = row.require("id")?;
-        let pin = |var, slot| -> Result<Option<String>> {
+        let pin = |var, slot| -> Result<String> {
             if differs(var) {
                 return Err(Refusal::MoreThanOne {
                     record: id.clone(),
@@ -649,21 +637,22 @@ impl Benchmark {
                 }
                 .into());
             }
-            Ok(row.get(var))
+            Ok(row.get(var).ok_or_else(|| Refusal::missing(&id, slot))?)
         };
-        let required_pin = |var, slot| -> Result<String> {
-            Ok(pin(var, slot)?.ok_or_else(|| Refusal::missing(&id, slot))?)
-        };
-        let target_schema = required_pin("ts", "target_schema")?;
-        let target_schema_version = required_pin("tsv", "target_schema_version")?;
-        let target_datasets = targets(
-            &id,
-            (
-                pin("td", "target_dataset")?,
-                pin("tdv", "target_dataset_version")?,
-            ),
-            turtle_target_entries(store, &iri, &id)?,
-        )?;
+        let target_schema = pin("ts", "target_schema")?;
+        let target_schema_version = pin("tsv", "target_schema_version")?;
+        // Unread, either could name another graph than the one graded.
+        for slot in ["target_dataset", "target_dataset_version"] {
+            let query = format!("SELECT ?o WHERE {{ <{iri}> <{CQA}{slot}> ?o }} LIMIT 1");
+            if !select(store, &query)?.is_empty() {
+                return Err(Refusal::RetiredTargetSlot {
+                    benchmark: id,
+                    slot,
+                }
+                .into());
+            }
+        }
+        let target_datasets = targets(&id, turtle_target_entries(store, &iri, &id)?)?;
 
         let mut questions: BTreeMap<String, Question> = BTreeMap::new();
         for q in select(
@@ -791,7 +780,7 @@ impl Benchmark {
     /// without them.
     pub(crate) fn check_targets(&self) -> Result<()> {
         if self.target_datasets.is_empty() {
-            return Err(Refusal::NoTarget(self.id.clone()).into());
+            return Err(Refusal::missing(&self.id, "target_datasets").into());
         }
         match repeated_dataset(&self.target_datasets) {
             Some(twice) => Err(Refusal::RepeatedTargetDataset {
@@ -866,36 +855,18 @@ impl Benchmark {
     }
 }
 
-/// One entry of cqa 0.2's `target_datasets` as a reader found it.
+/// One entry of `target_datasets` as a reader found it.
 struct TargetEntry {
     dataset: Option<String>,
     version: Option<String>,
 }
 
-/// The datasets a benchmark targets, from whichever shape names them: cqa
-/// 0.2's `target_datasets` (`entries`), or cqa 0.1's `target_dataset` and
-/// `target_dataset_version` (`pair`). Both readers end here.
-fn targets(
-    benchmark: &str,
-    pair: (Option<String>, Option<String>),
-    entries: Vec<Result<TargetEntry>>,
-) -> Result<BTreeSet<Graph>> {
-    match (entries.is_empty(), pair) {
-        (false, (Some(_), _) | (_, Some(_))) => {
-            Err(Refusal::TwoTargetShapes(benchmark.into()).into())
-        }
-        (false, _) => target_entries(benchmark, entries),
-        (true, (None, None)) => Err(Refusal::NoTarget(benchmark.into()).into()),
-        (true, (dataset, version)) => Ok(BTreeSet::from([Graph {
-            dataset: dataset.ok_or_else(|| Refusal::missing(benchmark, "target_dataset"))?,
-            dataset_version: version
-                .ok_or_else(|| Refusal::missing(benchmark, "target_dataset_version"))?,
-        }])),
+/// The graphs a benchmark's `target_datasets` entries name, each dataset
+/// once. Both readers end here.
+fn targets(benchmark: &str, entries: Vec<Result<TargetEntry>>) -> Result<BTreeSet<Graph>> {
+    if entries.is_empty() {
+        return Err(Refusal::missing(benchmark, "target_datasets").into());
     }
-}
-
-/// The graphs cqa 0.2's `target_datasets` entries name, each dataset once.
-fn target_entries(benchmark: &str, entries: Vec<Result<TargetEntry>>) -> Result<BTreeSet<Graph>> {
     let record = entry_name(benchmark);
     let mut faults = Vec::new();
     let mut graphs = Vec::new();
@@ -1532,19 +1503,24 @@ pub(crate) mod tests {
     #[test]
     fn reads_the_wine_benchmark() {
         let b = Benchmark::from_turtle(&wine_benchmark()).unwrap();
-        assert_eq!(b.id, "wine-benchmark");
+        assert_eq!(b.id, "https://w3id.org/wine-linkml/benchmark");
         assert_eq!(b.name.as_deref(), Some("Wine competency questions"));
         assert_eq!(b.target_schema, "https://w3id.org/wine-linkml/");
-        assert_eq!(b.target_schema_version, "0.2.1");
+        assert_eq!(b.target_schema_version, "0.3.0");
         assert_eq!(
             b.target_datasets,
             BTreeSet::from([Graph {
                 dataset: "worked-example".into(),
-                dataset_version: "0.2.1".into(),
+                dataset_version: "0.3.0".into(),
             }])
         );
         let ids: Vec<&str> = b.questions.iter().map(|q| q.id.as_str()).collect();
-        assert_eq!(ids, ["cq-02", "cq-03", "cq-04", "cq-05", "cq-06", "cq-07"]);
+        assert_eq!(
+            ids,
+            [
+                "cq-02", "cq-03", "cq-04", "cq-05", "cq-06", "cq-07", "cq-08"
+            ]
+        );
     }
 
     #[test]
@@ -1604,11 +1580,14 @@ pub(crate) mod tests {
              @prefix pav: <http://purl.org/pav/> .
              ex:b a cqa:Benchmark ; cqa:id \"b\" ;
                cqa:target_schema \"s\" ; cqa:target_schema_version \"1\" ;
-               cqa:target_dataset \"d\" ; cqa:target_dataset_version \"1\" ;
+               cqa:target_datasets {TARGET} ;
                cqa:competency_question_answers ex:q1, ex:q2 {extra} .
              {questions}"
         )
     }
+
+    /// One `TargetDataset`, as panschema writes it: a blank node.
+    const TARGET: &str = "[ a cqa:TargetDataset ; cqa:dataset \"d\" ; pav:version \"1\" ]";
 
     /// What makes a question gradable beyond its id, text and ground truth.
     const GRADABLE: &str = "cqa:answer_kind <https://w3id.org/cqa/AnswerKindEnum#lookup> ; \
@@ -1635,7 +1614,7 @@ pub(crate) mod tests {
         let ttl = format!(
             "{}\nex:c a cqa:Benchmark ; cqa:id \"c\" ;
                cqa:target_schema \"s\" ; cqa:target_schema_version \"1\" ;
-               cqa:target_dataset \"d\" ; cqa:target_dataset_version \"1\" .",
+               cqa:target_datasets {TARGET} .",
             benchmark_with("", TWO_QUESTIONS)
         );
         assert_eq!(turtle_refused(&ttl), Refusal::ManyBenchmarks(2));
@@ -1693,39 +1672,39 @@ pub(crate) mod tests {
 
     #[test]
     fn a_benchmark_with_two_values_at_a_pin_is_an_error() {
-        let refusal = turtle_refused(&benchmark_with("; cqa:target_dataset \"e\"", TWO_QUESTIONS));
+        let refusal = turtle_refused(&benchmark_with(
+            "; cqa:target_schema_version \"2\"",
+            TWO_QUESTIONS,
+        ));
         assert_eq!(
             refusal,
             Refusal::MoreThanOne {
                 record: "b".into(),
-                slot: "target_dataset",
+                slot: "target_schema_version",
             }
         );
     }
 
     #[test]
     fn a_benchmark_without_a_pin_is_an_error_naming_it() {
-        let ttl = benchmark_with("", TWO_QUESTIONS).replacen("cqa:target_dataset \"d\" ;", "", 1);
+        let ttl =
+            benchmark_with("", TWO_QUESTIONS).replacen("cqa:target_schema_version \"1\" ;", "", 1);
         assert_eq!(
             turtle_refused(&ttl),
-            Refusal::missing("b", "target_dataset")
+            Refusal::missing("b", "target_schema_version")
         );
     }
 
-    /// `benchmark_with("", TWO_QUESTIONS)` with its target written as cqa
-    /// 0.2 writes it: `targets`, the entries of `cqa:target_datasets`.
+    /// `benchmark_with("", TWO_QUESTIONS)` with `targets` as the entries of
+    /// its `cqa:target_datasets`.
     fn benchmark_targeting(targets: &str) -> String {
         let ttl = benchmark_with("", TWO_QUESTIONS);
-        let pair = "cqa:target_dataset \"d\" ; cqa:target_dataset_version \"1\" ;";
-        assert!(ttl.contains(pair), "{pair:?} is not in the benchmark");
-        ttl.replacen(pair, &format!("cqa:target_datasets {targets} ;"), 1)
+        assert!(ttl.contains(TARGET), "{TARGET:?} is not in the benchmark");
+        ttl.replacen(TARGET, targets, 1)
     }
 
-    /// One `TargetDataset`, as panschema writes it: a blank node.
-    const TARGET: &str = "[ a cqa:TargetDataset ; cqa:dataset \"d\" ; pav:version \"1\" ]";
-
     #[test]
-    fn a_cqa_0_2_target_names_the_graph() {
+    fn a_target_names_the_graph() {
         let b = Benchmark::from_turtle(&benchmark_targeting(TARGET)).unwrap();
         assert_eq!(
             b.target_datasets,
@@ -1815,22 +1794,23 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_benchmark_naming_its_target_both_ways_is_refused() {
-        // Either of cqa 0.1's two slots beside `target_datasets` is enough.
-        for old in [
-            "cqa:target_dataset \"d\"",
-            "cqa:target_dataset_version \"1\"",
-        ] {
-            let ttl = benchmark_targeting(TARGET).replacen(
-                "cqa:target_datasets",
-                &format!("{old} ; cqa:target_datasets"),
-                1,
-            );
-            assert_eq!(
-                turtle_refused(&ttl),
-                Refusal::TwoTargetShapes("b".into()),
-                "{old}"
-            );
+    fn a_turtle_benchmark_keeping_a_cqa_0_1_target_slot_is_refused_naming_it() {
+        // Beside `target_datasets`, where it could name another graph than
+        // the one graded, and in its place.
+        for slot in ["target_dataset", "target_dataset_version"] {
+            let beside = benchmark_with(&format!("; cqa:{slot} \"e\""), TWO_QUESTIONS);
+            let alone = beside.replacen(&format!("cqa:target_datasets {TARGET} ;"), "", 1);
+            assert_ne!(alone, beside, "{TARGET:?} is not in the benchmark");
+            for ttl in [beside, alone] {
+                assert_eq!(
+                    turtle_refused(&ttl),
+                    Refusal::RetiredTargetSlot {
+                        benchmark: "b".into(),
+                        slot,
+                    },
+                    "{ttl}"
+                );
+            }
         }
     }
 
@@ -1838,7 +1818,10 @@ pub(crate) mod tests {
     fn a_benchmark_naming_no_target_is_refused() {
         let ttl =
             benchmark_targeting(TARGET).replacen(&format!("cqa:target_datasets {TARGET} ;"), "", 1);
-        assert_eq!(turtle_refused(&ttl), Refusal::NoTarget("b".into()));
+        assert_eq!(
+            turtle_refused(&ttl),
+            Refusal::missing("b", "target_datasets")
+        );
     }
 
     #[test]
@@ -1924,10 +1907,9 @@ pub(crate) mod tests {
         assert_eq!(yaml, Benchmark::from_turtle(&wine_benchmark()).unwrap());
     }
 
-    /// The cqa schema fixture `name`: `cqa.yaml`, the one wine's benchmark
-    /// is written against, or `cqa-0.2/cqa.yaml`.
-    fn cqa_schema(name: &str) -> panschema_model::linkml::SchemaDefinition {
-        panschema_model::import_resolve::load_schema(&fixture_path(name), &YamlReader::new())
+    /// The cqa schema fixture.
+    fn cqa_schema() -> panschema_model::linkml::SchemaDefinition {
+        panschema_model::import_resolve::load_schema(&fixture_path("cqa.yaml"), &YamlReader::new())
             .unwrap()
             .schema
     }
@@ -1935,12 +1917,7 @@ pub(crate) mod tests {
     /// The load of `data` as a cqa dataset, as `load_dataset` gives it but
     /// from text.
     fn loaded(data: &str) -> LoadedDataset {
-        loaded_against("cqa.yaml", data)
-    }
-
-    /// The load of `data` read against the cqa schema fixture `schema`.
-    fn loaded_against(schema: &str, data: &str) -> LoadedDataset {
-        let schema = cqa_schema(schema);
+        let schema = cqa_schema();
         let value: serde_norway::Value = serde_norway::from_str(data).unwrap();
         let instances = panschema_model::instances::InstanceSet::from_linkml_data(&schema, &value);
         LoadedDataset {
@@ -1979,12 +1956,13 @@ pub(crate) mod tests {
             "id: b
 target_schema: https://example.org/s/
 target_schema_version: '1'
-target_dataset: d
-target_dataset_version: '1'
-competency_question_answers:
+target_datasets:
+{YAML_TARGET}competency_question_answers:
 {questions}"
         )
     }
+
+    const YAML_TARGET: &str = "  - dataset: d\n    version: '1'\n";
 
     const YAML_QUESTION: &str = "  - id: q1
     question: one?
@@ -2134,6 +2112,23 @@ competency_question_answers:
     }
 
     #[test]
+    fn an_answer_kind_the_schema_read_against_does_not_permit_is_refused() {
+        // The grader knows the name and the load checks no value against
+        // its enum, so only the schema says the key is not written for it.
+        let mut load = loaded(&yaml_benchmark_with(YAML_QUESTION));
+        let kinds = load.schema.enums.get_mut("AnswerKindEnum").unwrap();
+        assert!(kinds.permissible_values.remove("lookup").is_some());
+
+        assert_eq!(
+            refusal(Benchmark::from_loaded(&load)),
+            Refusal::UnknownAnswerKind {
+                question: "q1".into(),
+                kind: "lookup".into(),
+            }
+        );
+    }
+
+    #[test]
     fn a_yaml_question_without_its_ground_truth_is_refused() {
         let refusal = refused(&yaml_question_with("    ground_truth: One.\n", ""));
         assert_eq!(refusal, Refusal::missing("q1", "ground_truth"));
@@ -2187,30 +2182,21 @@ competency_question_answers:
 
     #[test]
     fn a_yaml_benchmark_without_a_pin_is_refused() {
-        let refusal = refused(&yaml_question_with("target_dataset: d\n", ""));
-        assert_eq!(refusal, Refusal::missing("b", "target_dataset"));
+        let refusal = refused(&yaml_question_with("target_schema_version: '1'\n", ""));
+        assert_eq!(refusal, Refusal::missing("b", "target_schema_version"));
     }
 
-    /// The one-question benchmark in cqa 0.2's shape, its target written
-    /// as `targets`.
+    /// The one-question benchmark with `targets` as its `target_datasets`.
     fn yaml_targeting(targets: &str) -> String {
-        let pair = "target_dataset: d\ntarget_dataset_version: '1'\n";
-        yaml_question_with(pair, &format!("target_datasets:\n{targets}"))
-    }
-
-    /// `data` read against cqa 0.2.
-    fn from_yaml_0_2(data: &str) -> Result<Benchmark> {
-        Benchmark::from_loaded(&loaded_against("cqa-0.2/cqa.yaml", data))
+        yaml_question_with(YAML_TARGET, targets)
     }
 
     fn from_yaml_targeting(targets: &str) -> Result<Benchmark> {
-        from_yaml_0_2(&yaml_targeting(targets))
+        from_yaml_text(&yaml_targeting(targets))
     }
 
-    const YAML_TARGET: &str = "  - dataset: d\n    version: '1'\n";
-
     #[test]
-    fn a_cqa_0_2_yaml_target_names_the_graph() {
+    fn a_yaml_target_names_the_graph() {
         let b = from_yaml_targeting(YAML_TARGET).unwrap();
         assert_eq!(
             b.target_datasets,
@@ -2219,11 +2205,11 @@ competency_question_answers:
     }
 
     #[test]
-    fn cqa_0_2s_closed_world_kind_reads_from_yaml() {
+    fn the_closed_world_kind_reads_from_yaml() {
         let data = yaml_targeting(YAML_TARGET)
             .replace("[lookup]", "[closed_world_negative]")
             .replace("[r1]", "[r1]\n    unconnected_anchors: [r1]");
-        let b = from_yaml_0_2(&data).unwrap();
+        let b = from_yaml_text(&data).unwrap();
         assert_eq!(
             b.question("q1").unwrap().answer_kinds,
             BTreeSet::from([AnswerKind::ClosedWorldNegative])
@@ -2231,12 +2217,13 @@ competency_question_answers:
     }
 
     #[test]
-    fn a_cqa_0_2_yaml_benchmark_keeping_cqa_0_1s_pair_is_refused() {
-        // cqa 0.2 declares no `target_dataset`, so the load reads past it
-        // and the benchmark is refused before its target is chosen.
-        let data = yaml_targeting(YAML_TARGET).replacen("id: b\n", "id: b\ntarget_dataset: d\n", 1);
+    fn a_yaml_benchmark_naming_its_target_as_cqa_0_1_did_is_refused() {
+        let data = yaml_question_with(
+            &format!("target_datasets:\n{YAML_TARGET}"),
+            "target_dataset: d\n",
+        );
         assert_eq!(
-            refusal(from_yaml_0_2(&data)),
+            refusal(from_yaml_text(&data)),
             Refusal::PartlyRead(vec![Unread::UndeclaredField {
                 record: "b".into(),
                 field: "target_dataset".into(),
@@ -2246,7 +2233,7 @@ competency_question_answers:
     }
 
     #[test]
-    fn a_cqa_0_2_yaml_benchmark_targets_every_dataset_it_lists() {
+    fn a_yaml_benchmark_targets_every_dataset_it_lists() {
         let two = format!("{YAML_TARGET}  - dataset: e\n    version: '2'\n");
 
         let b = from_yaml_targeting(&two).unwrap();
@@ -2301,24 +2288,6 @@ competency_question_answers:
         );
     }
 
-    #[test]
-    fn yaml_and_turtle_readers_agree_on_a_cqa_0_2_benchmark() {
-        let ttl = format!(
-            "@prefix cqa: <{CQA}> . @prefix pav: <http://purl.org/pav/> .
-             cqa:b a cqa:Benchmark ; cqa:id \"b\" ;
-               cqa:target_schema \"https://example.org/s/\" ; cqa:target_schema_version \"1\" ;
-               cqa:target_datasets {TARGET} ;
-               cqa:competency_question_answers <{CQA}b/q1> .
-             <{CQA}b/q1> cqa:id \"q1\" ; cqa:question \"one?\" ; cqa:ground_truth \"One.\" ;
-               cqa:answer_kind <{CQA}AnswerKindEnum#lookup> ;
-               cqa:expected_anchors <https://example.org/s/r1> ."
-        );
-        assert_eq!(
-            from_yaml_targeting(YAML_TARGET).unwrap(),
-            Benchmark::from_turtle(&ttl).unwrap()
-        );
-    }
-
     /// `yaml` with `slot: value` on its benchmark.
     fn yaml_setting(yaml: &str, slot: &str, value: &str) -> String {
         yaml.replacen("id: b\n", &format!("id: b\n{slot}: {value}\n"), 1)
@@ -2333,11 +2302,11 @@ competency_question_answers:
         )
     }
 
-    /// `yaml` read against cqa 0.2 and `ttl` read as Turtle, which must
+    /// `yaml` read as LinkML and `ttl` read as Turtle, which must
     /// give the same benchmark or the same refusal. `what` names the case
     /// in a failure.
     fn read_both(yaml: &str, ttl: &str, what: &str) -> Result<Benchmark> {
-        let yaml = from_yaml_0_2(yaml);
+        let yaml = from_yaml_text(yaml);
         let turtle = Benchmark::from_turtle(ttl);
         match (&yaml, &turtle) {
             (Ok(y), Ok(t)) => assert_eq!(y, t, "the readers disagree on {what}"),
@@ -2369,7 +2338,7 @@ competency_question_answers:
 
     #[test]
     fn a_benchmark_with_no_limits_has_none() {
-        let b = from_yaml_0_2(&yaml_key(&TWO, &[])).unwrap();
+        let b = from_yaml_text(&yaml_key(&TWO, &[])).unwrap();
         assert_eq!(b.limits, Limits::default());
     }
 
@@ -2448,7 +2417,7 @@ competency_question_answers:
             .replace("[lookup]", "[nonsense]");
         let ttl = turtle_setting(&turtle_key(&TWO, &[]), "retrieval_budget", "0")
             .replace("AnswerKindEnum#lookup", "AnswerKindEnum#nonsense");
-        for r in [refusal(from_yaml_0_2(&yaml)), turtle_refused(&ttl)] {
+        for r in [refusal(from_yaml_text(&yaml)), turtle_refused(&ttl)] {
             assert!(matches!(r, Refusal::UnknownAnswerKind { .. }), "{r:?}");
         }
     }
@@ -2485,7 +2454,11 @@ competency_question_answers:
             "    expected_anchors: [r1]\n    expected_citations: [r2]\n",
         );
         assert_eq!(
-            refusal(from_yaml_0_2(&yaml_setting(&yaml, "retrieval_budget", "1"))),
+            refusal(from_yaml_text(&yaml_setting(
+                &yaml,
+                "retrieval_budget",
+                "1"
+            ))),
             Refusal::BudgetBelowAnchors {
                 question: "q1".into(),
                 anchors: 2,
@@ -2506,7 +2479,7 @@ competency_question_answers:
     /// Two records ranked at `rank`.
     const TWO: [(&str, &str, &str); 2] = [("a", "rank", "1"), ("b", "rank", "2")];
 
-    /// The one-question cqa 0.2 benchmark, ordered by `rank` over
+    /// The one-question benchmark, ordered by `rank` over
     /// `values`, each a record and its value at `slot`.
     fn yaml_ordered(values: &[(&str, &str, &str)]) -> String {
         yaml_key(values, &["rank"])
@@ -2680,7 +2653,7 @@ competency_question_answers:
 
     #[test]
     fn a_question_with_no_order_has_none() {
-        let yaml = from_yaml_0_2(&yaml_key(&TWO, &[])).unwrap();
+        let yaml = from_yaml_text(&yaml_key(&TWO, &[])).unwrap();
         let ttl = turtle_key(&TWO, &[]);
         assert_eq!(yaml.questions[0].order, None);
         assert_eq!(
@@ -2706,7 +2679,7 @@ competency_question_answers:
         // A bare string where an entry belongs is refused when it is read.
         let yaml = with_a_bare_value(&yaml_key(&TWO, &[]));
         let ttl = with_a_bare_value(&turtle_key(&TWO, &[]));
-        assert!(from_yaml_0_2(&yaml).is_ok(), "{yaml}");
+        assert!(from_yaml_text(&yaml).is_ok(), "{yaml}");
         assert!(Benchmark::from_turtle(&ttl).is_ok(), "{ttl}");
     }
 
@@ -2794,7 +2767,7 @@ competency_question_answers:
         ] {
             let missing = Refusal::missing("q1's expected value", slot);
             let yaml = yaml_ordered(&TWO).replacen(yaml_from, yaml_to, 1);
-            assert_eq!(refusal(from_yaml_0_2(&yaml)), missing, "{yaml}");
+            assert_eq!(refusal(from_yaml_text(&yaml)), missing, "{yaml}");
             let ttl = turtle_ordered(&TWO).replacen(&ttl_from, &ttl_to, 1);
             assert_eq!(turtle_refused(&ttl), missing, "{ttl}");
         }
@@ -2804,7 +2777,7 @@ competency_question_answers:
     fn an_expected_value_written_as_a_bare_string_is_refused() {
         // The Turtle holds the IRI panschema minted, not the string.
         assert_eq!(
-            refusal(from_yaml_0_2(&with_a_bare_value(&yaml_ordered(&TWO)))),
+            refusal(from_yaml_text(&with_a_bare_value(&yaml_ordered(&TWO)))),
             Refusal::NotAnExpectedValue("zz".into())
         );
         assert_eq!(
@@ -2835,7 +2808,7 @@ competency_question_answers:
     #[test]
     fn a_record_written_as_a_curie_expands_against_the_schemas_prefixes() {
         let data = yaml_ordered(&[("cqa:a", "rank", "1"), ("b", "rank", "2")]);
-        let read = from_yaml_0_2(&data).unwrap();
+        let read = from_yaml_text(&data).unwrap();
         assert_eq!(
             read.questions[0].order.as_ref().map(|o| &o.tiers[..]),
             Some(&[BTreeSet::from([format!("{CQA}a")]), tier(&["b"])][..]),
@@ -2874,7 +2847,7 @@ competency_question_answers:
         let ttl = turtle_ordered(&values).replacen("cqa:value \"2018\"", "cqa:value 2018, 2019", 1);
         let expected = [tier(&["a"]), tier(&["b"])];
         let order = |read: Result<Benchmark>| read.unwrap().questions[0].order.clone().unwrap();
-        assert_eq!(order(from_yaml_0_2(&yaml)).tiers, expected, "{yaml}");
+        assert_eq!(order(from_yaml_text(&yaml)).tiers, expected, "{yaml}");
         assert_eq!(order(Benchmark::from_turtle(&ttl)).tiers, expected, "{ttl}");
     }
 
@@ -2887,7 +2860,7 @@ competency_question_answers:
         let yaml =
             yaml_ordered(&TWO).replacen("expected_anchors: [a, b]", "expected_anchors: [a]", 1);
         let ttl = turtle_ordered(&TWO).replacen(&format!(", <{S}b> ;"), " ;", 1);
-        assert_eq!(refusal(from_yaml_0_2(&yaml)), outside, "{yaml}");
+        assert_eq!(refusal(from_yaml_text(&yaml)), outside, "{yaml}");
         assert_eq!(turtle_refused(&ttl), outside, "{ttl}");
     }
 
@@ -2905,7 +2878,7 @@ competency_question_answers:
             record: "q1's expected value".into(),
             slot: "value",
         };
-        assert_eq!(refusal(from_yaml_0_2(&yaml)), two, "{yaml}");
+        assert_eq!(refusal(from_yaml_text(&yaml)), two, "{yaml}");
         assert_eq!(turtle_refused(&ttl), two, "{ttl}");
     }
 
@@ -2966,7 +2939,7 @@ competency_question_answers:
                 twice,
             ),
         ] {
-            assert_eq!(refusal(from_yaml_0_2(&yaml)), first, "{yaml}");
+            assert_eq!(refusal(from_yaml_text(&yaml)), first, "{yaml}");
             assert_eq!(turtle_refused(&ttl), first, "{ttl}");
         }
     }
@@ -2996,7 +2969,7 @@ competency_question_answers:
             "target_schema: [https://example.org/s/]",
             1,
         );
-        let unread = read_past(from_yaml_0_2(&data));
+        let unread = read_past(from_yaml_text(&data));
         let gap = Unread::Unexpanded {
             record: "q1's expected value".into(),
             slot: "record".into(),
@@ -3027,7 +3000,7 @@ competency_question_answers:
                 "    question: one?\n    nope: x\n",
                 1,
             );
-        let unread = read_past(from_yaml_0_2(&data));
+        let unread = read_past(from_yaml_text(&data));
         for (record, class) in [("b", "Benchmark"), ("q1", "CompetencyQuestionAnswer")] {
             let past = Unread::UndeclaredField {
                 record: record.into(),
@@ -3045,7 +3018,7 @@ competency_question_answers:
             slot: "ordered_by",
         };
         let slots = ["rank", "position"];
-        assert_eq!(refusal(from_yaml_0_2(&yaml_key(&TWO, &slots))), two);
+        assert_eq!(refusal(from_yaml_text(&yaml_key(&TWO, &slots))), two);
         assert_eq!(turtle_refused(&turtle_key(&TWO, &slots)), two);
     }
 
@@ -3079,7 +3052,7 @@ competency_question_answers:
                 slot,
             };
             let yaml = yaml_ordered(&TWO).replacen(yaml_from, yaml_to, 1);
-            assert_eq!(refusal(from_yaml_0_2(&yaml)), two, "{yaml}");
+            assert_eq!(refusal(from_yaml_text(&yaml)), two, "{yaml}");
             let ttl = turtle_ordered(&TWO).replacen(&ttl_from, &ttl_to, 1);
             assert_eq!(turtle_refused(&ttl), two, "{ttl}");
         }
@@ -3089,7 +3062,7 @@ competency_question_answers:
     fn a_misspelled_slot_in_an_expected_value_is_refused_naming_the_entry() {
         let data = yaml_ordered(&TWO).replacen("value: '2'", "vaule: '2'", 1);
         assert_eq!(
-            read_past(from_yaml_0_2(&data)),
+            read_past(from_yaml_text(&data)),
             [Unread::UndeclaredField {
                 record: "q1's expected value".into(),
                 field: "vaule".into(),
@@ -3128,44 +3101,6 @@ competency_question_answers:
                 field: "name".into(),
                 class: "TargetDataset".into(),
             }])
-        );
-    }
-
-    #[test]
-    fn a_kind_spelled_for_the_other_cqa_version_is_refused() {
-        // Each schema permits one spelling, so the other is no kind of
-        // it, as panschema's own check of the benchmark says.
-        let negative = |kind: &str| {
-            yaml_question_with("[lookup]", &format!("[{kind}]"))
-                .replace("[r1]", "[r1]\n    unconnected_anchors: [r1]")
-        };
-        let under_0_1 = refused(&negative("closed_world_negative"));
-        let pair = "target_dataset: d\ntarget_dataset_version: '1'\n";
-        let moved = negative("closed-world-negative")
-            .replace(pair, &format!("target_datasets:\n{YAML_TARGET}"));
-        let under_0_2 = refusal(from_yaml_0_2(&moved));
-        for (refusal, kind) in [
-            (under_0_1, "closed_world_negative"),
-            (under_0_2, "closed-world-negative"),
-        ] {
-            assert_eq!(
-                refusal,
-                Refusal::UnknownAnswerKind {
-                    question: "q1".into(),
-                    kind: kind.into(),
-                }
-            );
-        }
-    }
-
-    #[test]
-    fn cqa_0_1s_closed_world_kind_reads_from_yaml() {
-        let data = yaml_question_with("[lookup]", "[closed-world-negative]")
-            .replace("[r1]", "[r1]\n    unconnected_anchors: [r1]");
-        let b = from_yaml_text(&data).unwrap();
-        assert_eq!(
-            b.question("q1").unwrap().answer_kinds,
-            BTreeSet::from([AnswerKind::ClosedWorldNegative])
         );
     }
 
@@ -3229,19 +3164,7 @@ competency_question_answers:
     }
 
     #[test]
-    fn cqa_0_1s_spelling_of_the_closed_world_kind_still_reads() {
-        for sep in ['#', '/'] {
-            let iri = format!("{CQA}AnswerKindEnum{sep}closed-world-negative");
-            assert_eq!(
-                AnswerKind::from_iri(&iri),
-                Some(AnswerKind::ClosedWorldNegative),
-                "{iri}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_report_spells_the_closed_world_kind_as_cqa_0_2_does() {
+    fn a_report_spells_the_closed_world_kind_as_cqa_does() {
         assert_eq!(
             serde_json::to_string(&AnswerKind::ClosedWorldNegative).unwrap(),
             "\"closed_world_negative\""
@@ -3258,6 +3181,8 @@ competency_question_answers:
             format!("{CQA}OtherEnum#lookup"),
             format!("{CQA}AnswerKindEnumlookup"),
             format!("{CQA}AnswerKindEnum#foo/lookup"),
+            // As cqa 0.1 spelled it.
+            format!("{CQA}AnswerKindEnum#closed-world-negative"),
         ] {
             assert_eq!(AnswerKind::from_iri(&iri), None, "{iri}");
         }

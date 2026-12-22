@@ -11,12 +11,13 @@ pub fn Example() -> impl IntoView {
         <section id="example" class="mx-auto max-w-5xl px-6 py-12">
             <h2 class="mb-2 text-2xl font-bold text-chalk-yellow">"Grading the baseline on wine"</h2>
             <p class="mb-6 text-chalk-50/80">
-                "The wine ontology is a worked example with six competency questions. The baseline "
+                "The wine ontology is a worked example with seven competency questions. The baseline "
                 "finds records whose labels appear in the question, adds everything one link "
                 "away, and cites all of it. That reaches every record each answer needs, "
-                "which shows they can be found by lookup alone. It fails the one \"none on "
-                "record\" question, cq-03, because it never says that: which records a "
-                "negative is about is in the key, not the question. Its precision, as low as "
+                "which shows they can be found by lookup alone. It leaves two questions "
+                "unanswered: cq-03, whose answer is \"none on record\", because which records "
+                "a negative is about is in the key, not the question, and cq-08, which asks "
+                "for an order, because it never gives one. Its precision, as low as "
                 "0.02, is the bar a real retriever has to clear."
             </p>
             <CodeBlock html=snippets::EXAMPLE_RUN_SH caption="the baseline, then the grade"/>

@@ -12,7 +12,7 @@
       }
     },
     "benchmark": {
-      "description": "The `cqa:id` of the benchmark these attempts answer (for wine,\n`wine-benchmark`).",
+      "description": "The `cqa:id` of the benchmark these attempts answer (for wine,\n`https://w3id.org/wine-linkml/benchmark`).",
       "type": "string"
     },
     "files": {
@@ -161,11 +161,11 @@
       "type": "object",
       "properties": {
         "dataset": {
-          "description": "The dataset, as the benchmark's target names it: the `cqa:dataset`\nof a `cqa:target_datasets` entry, or cqa 0.1's\n`cqa:target_dataset` (for wine, `worked-example`).",
+          "description": "The dataset, as the benchmark's target names it: the `cqa:dataset`\nof a `cqa:target_datasets` entry (for wine, `worked-example`).",
           "type": "string"
         },
         "dataset_version": {
-          "description": "The dataset's version, as the entry's `pav:version` or cqa 0.1's\n`cqa:target_dataset_version` gives it. A pre-release (`0.2.1-dev`)\nis graded as its release (`0.2.1`).",
+          "description": "The dataset's version, as the entry's `pav:version` gives it. A\npre-release (`0.2.1-dev`) is graded as its release (`0.2.1`).",
           "type": "string"
         }
       },

@@ -68,9 +68,10 @@ fn a_run_over_graphs_its_files_do_not_state_is_refused() {
 }
 
 #[test]
-fn the_baseline_leaves_only_closed_world_negatives_unanswered() {
-    // It reaches every anchor and never asserts absence, so a negative
-    // fails its own check and nothing else does, which is an abstention.
+fn the_baseline_leaves_only_negatives_and_orders_unanswered() {
+    // It reaches every anchor, never asserts absence and gives no order, so
+    // a negative or an ordered question fails its own check and nothing
+    // else does, which is an abstention.
     let (benchmark, baseline) = wine();
     let trace = baseline
         .run(&benchmark, benchmark.target_datasets.clone(), 1)
@@ -83,11 +84,18 @@ fn the_baseline_leaves_only_closed_world_negatives_unanswered() {
             .filter(|c| !c.passed)
             .map(|c| c.name)
             .collect();
-        let negative = r.answer_kinds.contains(&AnswerKind::ClosedWorldNegative);
-        let (expected_failed, expected_outcome): (&[CheckName], Outcome) = if negative {
-            (&[CheckName::AbsenceAsserted], Outcome::Unanswered)
+        let q = benchmark.question(&r.question).unwrap();
+        let mut expected_failed = Vec::new();
+        if q.answer_kinds.contains(&AnswerKind::ClosedWorldNegative) {
+            expected_failed.push(CheckName::AbsenceAsserted);
+        }
+        if q.order.is_some() {
+            expected_failed.push(CheckName::OrderMatched);
+        }
+        let expected_outcome = if expected_failed.is_empty() {
+            Outcome::Passed
         } else {
-            (&[], Outcome::Passed)
+            Outcome::Unanswered
         };
         assert_eq!(failed, expected_failed, "{}", r.question);
         assert_eq!(r.outcome, expected_outcome, "{}", r.question);
@@ -120,7 +128,7 @@ fn the_baseline_never_reads_the_key() {
         q.expected_citations.clear();
         q.unconnected_anchors.clear();
         q.connecting_class = None;
-        // Wine orders no question, so a blank order would change nothing.
+        // On every question, where wine orders only one.
         q.order = Some(Order {
             slot: "rank".into(),
             tiers: vec![BTreeSet::from(["https://example.org/r".to_string()])],

@@ -1,4 +1,4 @@
-<https://w3id.org/cqa/wine-benchmark/cq-03> a owl:NamedIndividual,
+<https://w3id.org/wine-linkml/benchmark/cq-03> a owl:NamedIndividual,
     cqa:CompetencyQuestionAnswer;
   cqa:answer_kind <https://w3id.org/cqa/AnswerKindEnum#closed_world_negative>;
   cqa:connecting_class "https://w3id.org/wine-linkml/PairingRecommendation"^^xsd:anyURI;

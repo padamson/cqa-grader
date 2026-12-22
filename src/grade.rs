@@ -889,7 +889,8 @@ mod tests {
         }
     }
 
-    /// An attempt that retrieves and cites exactly the key.
+    /// An attempt that retrieves and cites exactly the key, in its order
+    /// where it has one.
     fn perfect(q: &Question) -> Attempt {
         Attempt {
             question: q.id.clone(),
@@ -897,7 +898,10 @@ mod tests {
             cited: q.expected_citations.clone(),
             asserts_absence: q.answer_kinds.contains(&AnswerKind::ClosedWorldNegative),
             answer: None,
-            sequence: None,
+            sequence: q
+                .order
+                .as_ref()
+                .map(|o| o.tiers.iter().flatten().cloned().collect()),
         }
     }
 
@@ -917,12 +921,14 @@ mod tests {
         }
     }
 
-    /// The baseline's shape: every anchor reached, no absence asserted.
+    /// The baseline's shape: every anchor reached, no absence asserted and
+    /// no order given.
     fn abstaining(b: &Benchmark) -> Vec<Attempt> {
         b.questions
             .iter()
             .map(|q| Attempt {
                 asserts_absence: false,
+                sequence: None,
                 ..perfect(q)
             })
             .collect()
@@ -984,8 +990,8 @@ mod tests {
         assert_eq!(
             report.summary,
             Summary {
-                questions: 6,
-                passed: 6,
+                questions: b.questions.len(),
+                passed: b.questions.len(),
                 unanswered: 0,
                 over_limit: 0,
                 wrong: 0,
@@ -1005,7 +1011,7 @@ mod tests {
         let b = wine();
         let report = graded(&b, Vec::new());
         assert!(!report.passed);
-        assert_eq!(report.summary.unattempted, 6);
+        assert_eq!(report.summary.unattempted, b.questions.len());
         assert_eq!(report.summary.passed, 0);
         for r in &report.results {
             assert_eq!(r.outcome, Outcome::Unattempted);
@@ -1226,7 +1232,7 @@ mod tests {
             .filter(|r| r.checks.iter().any(|c| c.name == CheckName::CitationsMade))
             .map(|r| r.question.as_str())
             .collect();
-        assert_eq!(ran, ["cq-04", "cq-05", "cq-07"]);
+        assert_eq!(ran, ["cq-04", "cq-05", "cq-07", "cq-08"]);
     }
 
     #[test]
@@ -1308,8 +1314,11 @@ mod tests {
         let b = wine();
         let attempts = b.questions.iter().map(perfect).collect();
         let text = graded(&b, attempts).to_text();
+        let n = b.questions.len();
         assert!(
-            text.ends_with("6 questions: 6 passed, 0 unanswered, 0 wrong\n"),
+            text.ends_with(&format!(
+                "{n} questions: {n} passed, 0 unanswered, 0 wrong\n"
+            )),
             "{text}"
         );
     }
@@ -1455,7 +1464,13 @@ mod tests {
         b.target_datasets.clear();
 
         match grade(&b, &t, Allowed::default()) {
-            Err(Error::Benchmark(r)) => assert_eq!(r, Refusal::NoTarget(b.id.clone())),
+            Err(Error::Benchmark(r)) => assert_eq!(
+                r,
+                Refusal::Missing {
+                    record: b.id.clone(),
+                    slot: "target_datasets",
+                }
+            ),
             other => panic!("expected Error::Benchmark, got {other:?}"),
         }
     }
@@ -1523,8 +1538,12 @@ mod tests {
         let text = report.to_text();
         assert!(text.contains("cq-03 closed_world_negative"), "{text}");
         assert!(text.contains("UNATTEMPTED"), "{text}");
+        let n = b.questions.len();
         assert!(
-            text.contains("6 questions: 0 passed, 1 unanswered, 0 wrong, 5 unattempted"),
+            text.contains(&format!(
+                "{n} questions: 0 passed, 1 unanswered, 0 wrong, {} unattempted",
+                n - 1
+            )),
             "{text}"
         );
     }
@@ -1826,12 +1845,12 @@ mod tests {
         assert_eq!(
             report.summary,
             Summary {
-                questions: 6,
+                questions: b.questions.len(),
                 passed: 1,
                 unanswered: 1,
                 over_limit: 0,
                 wrong: 1,
-                unattempted: 3,
+                unattempted: b.questions.len() - 3,
             }
         );
     }
@@ -2087,6 +2106,7 @@ mod tests {
         let b = ordered_by_rank(&[("a", "1"), ("b", "2")]);
         let q = &b.questions[0];
         let mut attempt = perfect(q);
+        attempt.sequence = None;
         attempt.retrieved.remove(&iri("a"));
         assert_eq!(
             grade_question(q, Some(&attempt), Limits::default()).outcome,
@@ -2181,6 +2201,7 @@ mod tests {
         q.unconnected_anchors = q.expected_anchors.clone();
         let attempt = Attempt {
             asserts_absence: false,
+            sequence: None,
             ..perfect(&q)
         };
         let r = grade_question(&q, Some(&attempt), Limits::default());
@@ -2203,8 +2224,7 @@ mod tests {
         // The baseline gives no sequence, and a benchmark's CI grades it
         // with unanswered allowed.
         let b = ordered_by_rank(&[("a", "1"), ("b", "2")]);
-        let attempt = perfect(&b.questions[0]);
-        let report = grade(&b, &trace_with(&b, vec![attempt]), unanswered()).unwrap();
+        let report = grade(&b, &trace_with(&b, abstaining(&b)), unanswered()).unwrap();
         assert!(report.passed, "{}", report.to_text());
         assert_eq!(report.summary.unanswered, 1);
     }

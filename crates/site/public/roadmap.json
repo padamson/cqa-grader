@@ -21,8 +21,8 @@
           "test": "tests/integration.rs::the_baseline_never_asserts_absence"
         },
         {
-          "criterion": "The baseline leaves only closed-world negatives unanswered, failing only their own check",
-          "test": "tests/integration.rs::the_baseline_leaves_only_closed_world_negatives_unanswered"
+          "criterion": "The baseline leaves only closed-world negatives and ordered questions unanswered, failing only their own checks",
+          "test": "tests/integration.rs::the_baseline_leaves_only_negatives_and_orders_unanswered"
         }
       ],
       "status": "done"
@@ -240,7 +240,7 @@
         },
         {
           "criterion": "The YAML reader reads every dataset a benchmark targets",
-          "test": "src/benchmark.rs::a_cqa_0_2_yaml_benchmark_targets_every_dataset_it_lists"
+          "test": "src/benchmark.rs::a_yaml_benchmark_targets_every_dataset_it_lists"
         },
         {
           "criterion": "A benchmark that lists one dataset twice is refused",

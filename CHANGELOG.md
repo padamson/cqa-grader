@@ -18,17 +18,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   refused rather than graded in part. `grade` and `baseline` read it with
   `--benchmark B.yaml --cqa-schema S`. Without `--cqa-schema` they read
   Turtle, and they refuse a `.yaml` or `.yml` benchmark given without it.
-- Both readers take a benchmark written for cqa 0.2 as well as one written
-  for 0.1. The targets (`Benchmark::target_datasets`) are the entries of
-  `target_datasets` (each a `TargetDataset` with `dataset` and `version`)
-  or the 0.1 pair `target_dataset` and `target_dataset_version`. A
-  benchmark that lists one dataset twice is refused, as is one that names
-  its targets both ways. The closed-world kind reads as `closed_world_negative`
-  or as 0.1's `closed-world-negative`: from the YAML, whichever the schema
-  it is read against permits, and from the Turtle, either. Reports spell
-  it `closed_world_negative`, in text and in JSON.
-- Both readers read an ordered question's order (`Question::order`): cqa
-  0.2's `ordered_by`, and the records its expected values at that slot
+- Both readers take a benchmark written for cqa 0.2. The targets
+  (`Benchmark::target_datasets`) are the entries of `target_datasets` (each
+  a `TargetDataset` with `dataset` and `version`), and a benchmark that
+  lists none, or one dataset twice, is refused. One written for cqa 0.1 is
+  refused too: one that names its target in `target_dataset` or
+  `target_dataset_version`, in place of `target_datasets` or beside it, or
+  spells the closed-world kind `closed-world-negative`. From the YAML, so
+  is an answer kind the schema it is read against does not permit.
+- Both readers read an ordered question's order (`Question::order`):
+  `ordered_by`, and the records its expected values at that slot
   name, ranked by their values as decimal numbers compared exactly, with
   equal values tied. A key is refused when a value at the slot is not a
   number, when a record has two values there, when fewer than two records
@@ -45,7 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   passes with `--allow unanswered`; one out of order, or missing a
   ranked record (an empty `sequence` misses them all), is `wrong`. Every
   record in a `sequence` must have been retrieved (`sequence-grounded`).
-- A benchmark's retrieval budget: both readers read cqa 0.2's optional
+- A benchmark's retrieval budget: both readers read the optional
   `retrieval_budget` (`Limits::retrieval_budget`), a whole number of at
   least 1, and refuse one below a question's count of anchors, since no
   answer could pass it. Where it is set, `budget-kept` checks each attempt
@@ -56,7 +55,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   is allowed, not only its worst, and each result records whether the
   grade `rejected` it. The benchmark's limits are `Benchmark::limits`
   (`Limits`).
-- A benchmark's citation precision floor: both readers read cqa 0.2's
+- A benchmark's citation precision floor: both readers read the
   optional `citation_precision_floor` (`Limits::citation_precision_floor`),
   a number from 0 to 1. Where it is set, `precision-met` checks that, of
   the records an attempt cites, the share among its question's anchors is

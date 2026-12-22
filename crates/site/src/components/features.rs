@@ -34,7 +34,7 @@ pub fn Features() -> impl IntoView {
                 <FeatureCard
                     id="feature-baseline"
                     title="A naive baseline"
-                    blurb="Finds records by label and looks one link away, never reading the key and never saying \"none on record\", so it leaves every closed-world negative unanswered. It gives a benchmark's CI something to grade with --allow unanswered, and a real retriever a precision to beat."
+                    blurb="Finds records by label and looks one link away, never reading the key, never saying \"none on record\" and never giving an order, so it leaves every closed-world negative and ordered question unanswered. It gives a benchmark's CI something to grade with --allow unanswered, and a real retriever a precision to beat."
                 />
                 <FeatureCard
                     id="feature-schema"

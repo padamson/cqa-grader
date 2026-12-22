@@ -57,7 +57,7 @@ fn wine_graph_args() -> [String; 4] {
 }
 
 #[test]
-fn baseline_then_grade_leaves_only_closed_world_negatives_unanswered() {
+fn baseline_then_grade_leaves_only_negatives_and_orders_unanswered() {
     let dir = tempdir();
     let trace = baseline_trace(&dir, &[&common::fixture_path("wine.ttl")]);
     let report = dir.join("report.json");
@@ -69,25 +69,29 @@ fn baseline_then_grade_leaves_only_closed_world_negatives_unanswered() {
         serde_json::from_str(&std::fs::read_to_string(report).unwrap()).unwrap();
     assert_eq!(json["allowed"], serde_json::json!([]), "{json}");
     for r in json["results"].as_array().unwrap() {
-        let negative = r["answer_kinds"]
-            .as_array()
-            .unwrap()
-            .contains(&"closed_world_negative".into());
-        let expected = if negative { "unanswered" } else { "passed" };
+        let id = r["question"].as_str().unwrap();
+        let q = wine_benchmark().question(id).unwrap();
+        let negative = q.answer_kinds.contains(&AnswerKind::ClosedWorldNegative);
+        let expected = if negative || q.order.is_some() {
+            "unanswered"
+        } else {
+            "passed"
+        };
         assert_eq!(r["outcome"], expected, "{r}");
     }
 }
 
 #[test]
 fn the_baseline_gives_no_wrong_answers() {
-    // It leaves wine's negative unanswered, which `--allow unanswered`
-    // lets through and the default (the test above) does not.
+    // It leaves wine's negative and its ordered question unanswered, which
+    // `--allow unanswered` lets through and the default (the test above)
+    // does not.
     let dir = tempdir();
     let trace = baseline_trace(&dir, &[&common::fixture_path("wine.ttl")]);
     let (code, json) = grade_json(&trace, &["--allow", "unanswered"]);
     assert_eq!(code, Some(0), "{json}");
     // There was something to let through, so the pass is not vacuous.
-    assert_eq!(json["summary"]["unanswered"], 1, "{json}");
+    assert_eq!(json["summary"]["unanswered"], 2, "{json}");
     assert_eq!(json["summary"]["wrong"], 0, "{json}");
     assert_eq!(json["allowed"], serde_json::json!(["unanswered"]), "{json}");
 }
@@ -186,64 +190,30 @@ fn a_partial_read_refusal_is_printed_once() {
     assert_eq!(stderr.matches("`expected_anchor`").count(), 1, "{stderr}");
 }
 
-/// Wine's benchmark in cqa 0.2's shape. Wine publishes it for cqa 0.1.
-fn wine_benchmark_0_2() -> String {
-    let pair = "target_dataset: worked-example\ntarget_dataset_version: 0.2.1\n";
-    let entry = "target_datasets:\n  - dataset: worked-example\n    version: 0.2.1\n";
-    let kind = "- closed-world-negative";
-    let written = common::fixture_text("wine-benchmark.yaml");
-    assert!(
-        written.contains(pair) && written.contains(kind),
-        "wine's benchmark is no longer written for cqa 0.1; the tests of the 0.2 shape go with the 0.1 reading"
-    );
-    written
-        .replace(pair, entry)
-        .replace(kind, "- closed_world_negative")
-}
-
-#[test]
-fn wines_benchmark_moved_to_cqa_0_2_grades_the_same() {
-    // Read as a user's would be: from a file, against cqa's 0.2 schema.
-    let dir = tempdir();
-    let moved = dir.join("wine-benchmark-0.2.yaml");
-    std::fs::write(&moved, wine_benchmark_0_2()).unwrap();
-    let trace = baseline_trace(&dir, &[&common::fixture_path("wine.ttl")]);
-    let mut from_moved = cli();
-    from_moved
-        .arg("grade")
-        .args(["--benchmark", moved.to_str().unwrap()])
-        .args(["--cqa-schema", &fixture("cqa-0.2/cqa.yaml")])
-        .args(["--trace", trace.to_str().unwrap()]);
-    assert_eq!(report_json(&mut from_moved), grade_json(&trace, &[]));
-}
-
 #[test]
 fn an_order_over_values_that_are_not_numbers_is_a_usage_error() {
     // The grader orders by number until it reads values by the slot's
-    // range, and `good` sorted as text would grade an order no one wrote.
-    let anchors = "    expected_anchors:\n      - napa-zinfandel-2018\n";
-    let ordered = "    ordered_by: verdict\n    expected_values:\n      \
-                   - {record: va-napa-zin-2018, slot: verdict, value: good}\n      \
-                   - {record: va-napa-zin-2017, slot: verdict, value: '1'}\n";
-    let moved = wine_benchmark_0_2();
-    assert_eq!(
-        moved.matches(anchors).count(),
-        1,
-        "cq-07's anchors are not where this test puts its order"
-    );
+    // range, and `third` sorted as text would grade an order no one wrote.
+    let yaml = common::fixture_text("wine-benchmark.yaml");
+    let last_rank = "slot: rank\n        value: '3'";
+    assert_eq!(yaml.matches(last_rank).count(), 1, "{yaml}");
     let dir = tempdir();
-    let key = dir.join("ordered-by-verdict.yaml");
-    std::fs::write(&key, moved.replace(anchors, &format!("{ordered}{anchors}"))).unwrap();
+    let key = dir.join("ranked-in-words.yaml");
+    std::fs::write(
+        &key,
+        yaml.replace(last_rank, "slot: rank\n        value: third"),
+    )
+    .unwrap();
     cli()
         .args(["grade", "--benchmark", key.to_str().unwrap()])
-        .args(["--cqa-schema", &fixture("cqa-0.2/cqa.yaml")])
+        .args(["--cqa-schema", &fixture("cqa.yaml")])
         .args(["--baseline", "--graph", &fixture("wine.ttl")])
         .assert()
         .code(2)
         .stderr(
-            predicate::str::contains("cq-07")
-                .and(predicate::str::contains("`verdict`"))
-                .and(predicate::str::contains("`good`")),
+            predicate::str::contains("cq-08")
+                .and(predicate::str::contains("`rank`"))
+                .and(predicate::str::contains("`third`")),
         );
 }
 
@@ -553,7 +523,8 @@ fn report_json(cmd: &mut Command) -> (Option<i32>, serde_json::Value) {
 }
 
 /// A trace that retrieves and cites exactly the key for every question in
-/// wine's benchmark, and asserts absence on its negative.
+/// wine's benchmark, asserts absence on its negative, and gives the key's
+/// order where it has one.
 fn perfect_trace() -> Trace {
     let b = wine_benchmark();
     let system = system("perfect");
@@ -567,7 +538,10 @@ fn perfect_trace() -> Trace {
             cited: q.expected_citations.clone(),
             asserts_absence: q.answer_kinds.contains(&AnswerKind::ClosedWorldNegative),
             answer: None,
-            sequence: None,
+            sequence: q
+                .order
+                .as_ref()
+                .map(|o| o.tiers.iter().flatten().cloned().collect()),
         })
         .collect();
     trace
@@ -576,13 +550,16 @@ fn perfect_trace() -> Trace {
 #[test]
 fn a_failing_trace_exits_one() {
     let dir = tempdir();
-    let trace = empty_trace(&dir, "wine-benchmark", wine_target());
+    let trace = empty_trace(&dir, &wine_benchmark().id, wine_target());
     cli()
         .args(["grade", "--benchmark", &fixture("wine-benchmark.ttl")])
         .args(["--trace", trace.to_str().unwrap(), "--format", "json"])
         .assert()
         .code(1)
-        .stdout(predicate::str::contains("\"unattempted\": 6"));
+        .stdout(predicate::str::contains(format!(
+            "\"unattempted\": {}",
+            wine_benchmark().questions.len()
+        )));
 }
 
 #[test]
@@ -594,9 +571,10 @@ fn a_trace_for_another_benchmark_is_a_usage_error() {
         .args(["--trace", trace.to_str().unwrap()])
         .assert()
         .code(2)
-        .stderr(predicate::str::contains(
-            "grading against \"wine-benchmark\"",
-        ));
+        .stderr(predicate::str::contains(format!(
+            "grading against {:?}",
+            wine_benchmark().id
+        )));
 }
 
 #[test]
@@ -614,7 +592,7 @@ fn a_trace_for_another_dataset_or_version_is_a_usage_error() {
     };
     for (graph, moved) in [(elsewhere, "a-fork"), (older, "0.0.0-older")] {
         let dir = tempdir();
-        let trace = empty_trace(&dir, "wine-benchmark", graph);
+        let trace = empty_trace(&dir, &wine_benchmark().id, graph);
         let out = cli()
             .args(["grade", "--benchmark", &fixture("wine-benchmark.ttl")])
             .args(["--trace", trace.to_str().unwrap()])
@@ -627,7 +605,7 @@ fn a_trace_for_another_dataset_or_version_is_a_usage_error() {
 }
 
 /// A benchmark whose one question is anchored in two datasets, `acme` and
-/// `catalog`, both at `0.1.0`, as cqa 0.2 writes it in Turtle.
+/// `catalog`, both at `0.1.0`.
 fn two_dataset_benchmark(dir: &Path) -> PathBuf {
     let path = dir.join("two.ttl");
     std::fs::write(
@@ -988,16 +966,15 @@ fn split_wine(dir: &Path) -> (PathBuf, PathBuf) {
             .map(|t| t.subject.to_string())
             .collect();
     let moved: BTreeSet<String> = individuals.into_iter().skip(1).step_by(2).collect();
-    // Blank-node labels are local to a file, so a triple split from the
-    // blank node it points at would point at a different one. Triples
-    // split by subject, so a blank subject's triples (the graph's dataset
-    // node) always land in one file.
-    if let Some(t) = triples.iter().find(|t| t.object.is_blank_node()) {
-        panic!("split_wine cannot split a graph that points at a blank node: {t}");
-    }
     let (second, first): (Vec<&Triple>, Vec<&Triple>) = triples
         .iter()
         .partition(|t| moved.contains(&t.subject.to_string()));
+    // Blank-node labels are local to a file. Every blank subject's triples
+    // (the dataset node, an enum's list of values) stay in the first, so
+    // only a moved triple can point at a blank node in the other file.
+    if let Some(t) = second.iter().find(|t| t.object.is_blank_node()) {
+        panic!("split_wine cannot move a record that points at a blank node: {t}");
+    }
     let paths = (dir.join("first.ttl"), dir.join("second.ttl"));
     std::fs::write(&paths.0, ntriples(first)).unwrap();
     std::fs::write(&paths.1, ntriples(second)).unwrap();

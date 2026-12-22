@@ -39,7 +39,7 @@ always gets the same grade and it can gate CI. Judging a prose answer
 against `ground_truth` needs a judge and is not built yet; the trace
 carries an `answer` field for when it is.
 
-A cqa 0.2 key can also give expected values: the value a record carries
+A key can also give expected values: the value a record carries
 at a named slot. panschema checks those against the graph, and this tier
 does not compare them with the values an answer states. Where a question
 is ordered by one of those slots, this tier checks the order in which an
@@ -85,16 +85,18 @@ cqa-grader grade --benchmark wine-benchmark.ttl --trace trace.json --format json
 ```
 
 ```text
-wine-benchmark: grading cqa-grader baseline 0.1.0 over worked-example 0.2.1, requiring every question to pass, allowing unanswered
-  file wine.ttl  sha256 3e75d3d28914bcfc9df734a971caf16eff32a0c926fe3b10e949ad85256bb12e  states worked-example 0.2.1
-  cq-02 lookup                  ok          recall 1.00  precision 0.02  retrieved 46
+https://w3id.org/wine-linkml/benchmark: grading cqa-grader baseline 0.1.0 over worked-example 0.3.0, requiring every question to pass, allowing unanswered
+  file wine.ttl  sha256 446a0b7ff41db589e3ddce3e5c824f78302b30c7fbd6745c80b76733e00ba73f  states worked-example 0.3.0
+  cq-02 lookup                  ok          recall 1.00  precision 0.02  retrieved 49
   cq-03 closed_world_negative   unanswered  recall 1.00  precision 0.18  retrieved 11
     absence-asserted (allowed): the key says none on record, and the attempt does not assert absence
-  cq-04 attribution             ok          recall 1.00  precision 0.06  retrieved 47
-  cq-05 synthesis               ok          recall 1.00  precision 0.13  retrieved 47
-  cq-06 comparison              ok          recall 1.00  precision 0.09  retrieved 46
-  cq-07 comparison+attribution  ok          recall 1.00  precision 0.17  retrieved 23
-6 questions: 5 passed, 1 unanswered, 0 wrong
+  cq-04 attribution             ok          recall 1.00  precision 0.06  retrieved 50
+  cq-05 synthesis               ok          recall 1.00  precision 0.12  retrieved 50
+  cq-06 comparison              ok          recall 1.00  precision 0.08  retrieved 49
+  cq-07 comparison+attribution  ok          recall 1.00  precision 0.16  retrieved 25
+  cq-08 comparison+attribution  unanswered  recall 1.00  precision 0.18  retrieved 50
+    order-matched (allowed): the question is ordered by `rank`, and the attempt gives no sequence
+7 questions: 5 passed, 2 unanswered, 0 wrong
 ```
 
 `--benchmark` takes the published Turtle, or, with `--cqa-schema`, the
@@ -171,8 +173,8 @@ cqa-grader trace-schema
 ```json
 {
   "trace_format": "0.3",
-  "benchmark": "wine-benchmark",
-  "graphs": [{ "dataset": "worked-example", "dataset_version": "0.2.1" }],
+  "benchmark": "https://w3id.org/wine-linkml/benchmark",
+  "graphs": [{ "dataset": "worked-example", "dataset_version": "0.3.0" }],
   "system": { "name": "my-retriever", "version": "0.3.0" },
   "attempts": [
     {
@@ -190,10 +192,9 @@ cqa-grader trace-schema
 
 `graphs` names each dataset the system ran over, with its version, the way
 the benchmark names its targets: the `dataset` and `version` of each
-`target_datasets` entry (cqa 0.2), or its one `target_dataset` and
-`target_dataset_version` (cqa 0.1). Grading refuses a trace whose `graphs`
-are not exactly the benchmark's targets (exit code 2): a target at another
-version, a target missing, or a dataset the benchmark does not target. Anchors
+`target_datasets` entry. Grading refuses a trace whose `graphs` are not
+exactly the benchmark's targets (exit code 2): a target at another version,
+a target missing, or a dataset the benchmark does not target. Anchors
 written against one version of a dataset say nothing about retrieval over
 another, and a question anchored in a missing dataset would fail for the
 input, not the system. A pre-release counts as its release, so a graph built
@@ -216,8 +217,8 @@ from, in the order it loaded them:
 "files": [
   {
     "name": "wine.ttl",
-    "sha256": "3e75d3d28914bcfc9df734a971caf16eff32a0c926fe3b10e949ad85256bb12e",
-    "graphs": [{ "dataset": "worked-example", "dataset_version": "0.2.1" }]
+    "sha256": "446a0b7ff41db589e3ddce3e5c824f78302b30c7fbd6745c80b76733e00ba73f",
+    "graphs": [{ "dataset": "worked-example", "dataset_version": "0.3.0" }]
   }
 ]
 ```
@@ -332,16 +333,17 @@ reaches anchors further out, and retrieves more of the graph to do it, so
 on a benchmark with a `retrieval_budget` the extra rounds show up as
 `over-limit` rather than as a pass. A benchmark's CI that runs the
 baseline to show its anchors can be reached keeps the default and allows
-what it must: `--allow unanswered` for its negatives, and `--allow
-over-limit` if the benchmark sets a limit the baseline goes past: a
+what it must: `--allow unanswered` for its negatives and ordered questions,
+and `--allow over-limit` if the benchmark sets a limit the baseline goes past: a
 budget its reach exceeds, or a citation precision floor above its
 precision, since it cites everything it retrieves and its citation
 precision is the precision in its report.
 
 It never says "none on record", so it leaves every closed-world negative
 unanswered (wine's cq-03, as above), which `--allow unanswered` lets
-through. A negative's claim is about particular records,
-and which records is written in the key, not the question. "Is Bordeaux a
+through. It gives no order either, so an ordered question (wine's cq-08)
+is left unanswered the same way. A negative's claim is about particular
+records, and which records is written in the key, not the question. "Is Bordeaux a
 red or white wine?" links Bordeaux and white, nothing joins them, and the
 answer is still on record; "What is the best choice of wine for grilled
 meat?" names one record and the class Wine, no wine references the

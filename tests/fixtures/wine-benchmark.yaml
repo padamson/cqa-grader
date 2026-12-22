@@ -10,18 +10,20 @@
 # CQ-wine 1 is absent on purpose. It asks which characteristics to consider
 # when choosing a wine, which wine's schema answers before any instance
 # exists, so there is no record to anchor.
-id: wine-benchmark
+id: https://w3id.org/wine-linkml/benchmark
 name: Wine competency questions
 description: >-
-  The seven competency questions of the wine ontology, less the one its
+  The eight competency questions of the wine ontology, less the one its
   schema answers, each paired with the specification of its correct answer
   over wine's worked-example graph.
 
 # CALLOUT: target The claims below are about one graph at one version — and the schema URI, stated once, is the base every short anchor in this file expands against. Without the pins, a correct edit to the catalog could silently falsify a ground truth.
 target_schema: https://w3id.org/wine-linkml/
-target_schema_version: 0.2.1
-target_dataset: worked-example
-target_dataset_version: 0.2.1
+target_schema_version: 0.3.0
+# CALLOUT: datasets Each dataset is pinned on its own: a list of name and version records, so a benchmark over several graphs states which version of each its claims were written against. Wine has one.
+target_datasets:
+  - dataset: worked-example
+    version: 0.3.0
 
 competency_question_answers:
   - id: cq-02
@@ -36,6 +38,11 @@ competency_question_answers:
     # CALLOUT: anchor An anchor names a record in the target graph. Written bare, it expands against the declared target_schema — the contract's slot definition says so, which is what keeps twenty-odd repetitions of the namespace out of this file.
     expected_anchors:
       - bordeaux-wine
+    # CALLOUT: value An expected value pins the answer itself: this record, this slot, this value. An anchor says where the answer lives; the value says what it must say there.
+    expected_values:
+      - record: bordeaux-wine
+        slot: color
+        value: red
 
   - id: cq-03
     name: Cabernet Sauvignon with seafood
@@ -46,7 +53,7 @@ competency_question_answers:
       closed-world reading the absence of a recommendation is not evidence
       against the pairing, only the absence of a claim for it.
     answer_kind:
-      - closed-world-negative
+      - closed_world_negative
     expected_anchors:
       - cabernet-sauvignon
       - seafood-dish
@@ -73,6 +80,13 @@ competency_question_answers:
     # CALLOUT: citation A citation must also be an anchor, and it is always a judgment-side record — the recommendation is what carries the rationale, source, and confidence the answer rests on.
     expected_citations:
       - pr-cabsauv-grilledmeat
+    expected_values:
+      - record: pr-cabsauv-grilledmeat
+        slot: wine
+        value: cabernet-sauvignon
+      - record: pr-cabsauv-grilledmeat
+        slot: confidence
+        value: '0.9'
 
   - id: cq-05
     name: Characteristics affecting a pairing
@@ -80,9 +94,10 @@ competency_question_answers:
       Which characteristics of a wine affect its appropriateness for a
       dish?
     ground_truth: >-
-      A pattern across the three recommendations' rationales, which no
-      single record states: tannin against protein, acidity against
-      delicate seafood, and a light body's versatility with white meat.
+      A pattern across the dish recommendations' rationales, which no
+      single record states: tannin against protein (grilled meat),
+      acidity against delicate seafood, and a light body's versatility
+      with white meat.
     answer_kind:
       - synthesis
     expected_anchors:
@@ -110,6 +125,13 @@ competency_question_answers:
       - napa-zinfandel-2018
       - vy-2017
       - vy-2018
+    expected_values:
+      - record: napa-zinfandel-2017
+        slot: body
+        value: medium
+      - record: napa-zinfandel-2018
+        slot: body
+        value: full
 
   - id: cq-07
     name: Good vintages for Napa Zinfandel
@@ -130,3 +152,52 @@ competency_question_answers:
     expected_citations:
       - va-napa-zin-2018
       - va-napa-zin-2017
+    expected_values:
+      - record: va-napa-zin-2018
+        slot: verdict
+        value: good
+      - record: va-napa-zin-2017
+        slot: verdict
+        value: average
+
+  - id: cq-08
+    name: Ranked pairings for grilled meat
+    question: In what order should I consider wines for grilled meat?
+    ground_truth: >-
+      Cabernet Sauvignon first (rank 1), then Bordeaux and 2018 Napa
+      Zinfandel tied for second (rank 2, in either order), and Sterling
+      Vineyards Merlot third (rank 3), on the house sommelier's ranked
+      pairing recommendations for grilled meat.
+    answer_kind:
+      - attribution
+      - comparison
+    expected_anchors:
+      - grilled-meat
+      - cabernet-sauvignon
+      - bordeaux-wine
+      - napa-zinfandel-2018
+      - sterling-merlot
+      - pr-cabsauv-grilledmeat
+      - pr-bordeaux-grilledmeat
+      - pr-napazin-grilledmeat
+      - pr-merlot-grilledmeat
+    expected_citations:
+      - pr-cabsauv-grilledmeat
+      - pr-bordeaux-grilledmeat
+      - pr-napazin-grilledmeat
+      - pr-merlot-grilledmeat
+    # CALLOUT: order Naming the target slot orders a correct answer ascending by the expected values below; equal values tie and may appear in either order.
+    ordered_by: rank
+    expected_values:
+      - record: pr-cabsauv-grilledmeat
+        slot: rank
+        value: '1'
+      - record: pr-bordeaux-grilledmeat
+        slot: rank
+        value: '2'
+      - record: pr-napazin-grilledmeat
+        slot: rank
+        value: '2'
+      - record: pr-merlot-grilledmeat
+        slot: rank
+        value: '3'

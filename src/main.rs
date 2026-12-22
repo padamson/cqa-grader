@@ -80,7 +80,7 @@ struct Retrieval {
     #[arg(long)]
     graph: Vec<PathBuf>,
     /// The dataset those files hold, as the benchmark's target names it
-    /// (`target_datasets`' `dataset`, or cqa 0.1's `target_dataset`), for
+    /// (`target_datasets`' `dataset`), for
     /// a graph that does not state it. One that names none of the
     /// datasets the graph states is refused.
     #[arg(long, requires_all = ["graph", "dataset_version"])]
