@@ -69,6 +69,12 @@ user-id = 189 # Andrew Gallant (BurntSushi)
 start = "2019-04-02"
 end = "2027-09-03"
 
+[[trusted.build-commit]]
+criteria = "safe-to-deploy"
+user-id = 366126 # Paul Adamson (padamson)
+start = "2026-12-13"
+end = "2027-12-23"
+
 [[trusted.clap]]
 criteria = "safe-to-deploy"
 user-id = 6743 # Ed Page (epage)
@@ -239,7 +245,7 @@ end = "2027-11-08"
 
 [[trusted.panschema-model]]
 criteria = "safe-to-deploy"
-user-id = 366126
+user-id = 366126 # Paul Adamson (padamson)
 start = "2026-09-27"
 end = "2027-11-08"
 

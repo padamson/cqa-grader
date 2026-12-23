@@ -1067,3 +1067,14 @@ impl Drop for TestDir {
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
+
+// Only a build that is not the release tells this from clap's default, the
+// bare crate version.
+#[test]
+fn version_is_the_one_the_build_script_wrote() {
+    cli().arg("--version").assert().success().stdout(concat!(
+        "cqa-grader ",
+        env!("CRATE_VERSION_WITH_BUILD"),
+        "\n"
+    ));
+}

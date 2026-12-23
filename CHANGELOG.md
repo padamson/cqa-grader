@@ -171,9 +171,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   rather than vendored; CI clones the siblings and installs panschema
   from its main SHA.
 - `--version` names the commit a binary was built from, as
-  `0.1.0 (27f7f11)`. It prints the bare version when the build's checkout
-  has the tag `v0.1.0` at HEAD, or when there is no checkout (a crates.io
-  install). `cargo install --git <repo> --tag v0.1.0` still prints the
-  commit, because cargo's checkout carries no tags.
+  `0.1.0 (27f7f11)`, `0.1.0 (27f7f11-dirty)` when the source has
+  uncommitted edits, or `0.1.0 (commit unknown)` when git cannot read the
+  checkout. It prints the bare version only for a release: a crates.io
+  install, or a clean build of the tag `v0.1.0`.
 
 [Unreleased]: https://github.com/padamson/cqa-grader/commits/main

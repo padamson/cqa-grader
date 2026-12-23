@@ -78,6 +78,13 @@ user-id = 189
 user-login = "BurntSushi"
 user-name = "Andrew Gallant"
 
+[[publisher.build-commit]]
+version = "0.1.0"
+when = "2026-12-13"
+user-id = 366126
+user-login = "padamson"
+user-name = "Paul Adamson"
+
 [[publisher.clap]]
 version = "4.6.10"
 when = "2026-11-24"

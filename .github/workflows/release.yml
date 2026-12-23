@@ -218,11 +218,12 @@ jobs:
       - name: Build release binary
         run: cargo build --locked --release --target ${{ matrix.target }} --verbose
 
-      # build.rs prints the bare version only when it sees the release tag
-      # at HEAD, and no test can see what the shipped binary prints. Run on
-      # the one leg whose binary is native to its runner.
+      # A bare version means the release, and no test can see what the
+      # shipped binary prints. Run on each leg whose binary is native to its
+      # runner; macos-latest is arm64, so the x86_64 one is not.
       - name: Check the release binary reports the bare version
-        if: env.BINARY != '' && matrix.target == 'x86_64-unknown-linux-gnu'
+        if: env.BINARY != '' && matrix.target != 'x86_64-apple-darwin'
+        shell: bash
         run: |
           got=$("target/${{ matrix.target }}/release/$BINARY" --version)
           want="$BINARY ${GITHUB_REF_NAME#v}"

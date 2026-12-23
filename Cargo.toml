@@ -15,7 +15,6 @@ keywords = ["knowledge-graph", "benchmark", "rdf", "evaluation", "linkml"]
 include = [
     "/src/",
     "/build.rs",
-    "/build/",
     "/schemas/",
     "/README.md",
     "/CHANGELOG.md",
@@ -40,6 +39,9 @@ serde_json = "1"
 # The version oxigraph already brings in.
 sha2 = "0.11"
 thiserror = "2"
+
+[build-dependencies]
+build-commit = "0.1"
 
 [dev-dependencies]
 assert_cmd = "2"
