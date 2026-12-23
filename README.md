@@ -97,6 +97,7 @@ https://w3id.org/wine-linkml/benchmark: grading cqa-grader baseline 0.1.0 over w
   cq-08 comparison+attribution  unanswered  recall 1.00  precision 0.18  retrieved 50
     order-matched (allowed): the question is ordered by `rank`, and the attempt gives no sequence
 7 questions: 5 passed, 2 unanswered, 0 wrong
+mean recall 1.00  mean precision 0.11
 ```
 
 `--benchmark` takes the published Turtle, or, with `--cqa-schema`, the
@@ -299,6 +300,12 @@ attempt. Recall of one is what `anchors-reached` requires. Precision
 over what was retrieved is never required; it is where a real retriever
 separates itself from the baseline. A benchmark can set a floor on
 precision over what was cited (`precision-met`).
+
+The report ends with the mean of each over the benchmark's questions, and
+the JSON report gives them as `means`, so two runs of one retriever can be
+compared by one pair of numbers. Every question counts once, and one the
+trace did not attempt counts as zero in both. The means never decide the
+grade.
 
 A benchmark here is a test suite, not a leaderboard. Wine's has seven
 questions, so a pass says the system reached and cited what the key

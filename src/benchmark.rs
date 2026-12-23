@@ -799,9 +799,6 @@ impl Benchmark {
         .checked()
     }
 
-    /// Fold the sub-property slots into the anchors, refuse a question no
-    /// check could grade, and put the questions in `cqa:id` order. Both
-    /// readers end here, so they refuse the same keys.
     /// The benchmark targets at least one dataset, and each once. The
     /// readers refuse a benchmark that does not, and this refuses one built
     /// without them.
@@ -819,10 +816,28 @@ impl Benchmark {
         }
     }
 
-    fn checked(mut self) -> Result<Self> {
+    /// The benchmark holds a question, and each names an anchor, so every
+    /// question has a recall and the benchmark a mean of them. The readers
+    /// refuse a benchmark that does not, and this refuses one built without
+    /// them.
+    pub(crate) fn check_questions(&self) -> Result<()> {
         if self.questions.is_empty() {
-            return Err(Refusal::NoQuestions(self.iri).into());
+            return Err(Refusal::NoQuestions(self.iri.clone()).into());
         }
+        match self
+            .questions
+            .iter()
+            .find(|q| q.expected_anchors.is_empty())
+        {
+            Some(q) => Err(Refusal::missing(&q.id, "expected_anchors").into()),
+            None => Ok(()),
+        }
+    }
+
+    /// Fold the sub-property slots into the anchors, refuse a question no
+    /// check could grade, and put the questions in `cqa:id` order. Both
+    /// readers end here, so they refuse the same keys.
+    fn checked(mut self) -> Result<Self> {
         // cqa declares citations and unconnected anchors as sub-properties
         // of `expected_anchors`. The published data lists each explicitly,
         // but neither reader infers, so fold them in here.
@@ -834,6 +849,9 @@ impl Benchmark {
                 .cloned()
                 .collect();
             question.expected_anchors.extend(extra);
+        }
+        self.check_questions()?;
+        for question in &self.questions {
             if let Some(budget) = self.limits.retrieval_budget
                 && question.expected_anchors.len() > budget
             {
@@ -846,9 +864,6 @@ impl Benchmark {
             }
             if question.answer_kinds.is_empty() {
                 return Err(Refusal::missing(&question.id, "answer_kind").into());
-            }
-            if question.expected_anchors.is_empty() {
-                return Err(Refusal::missing(&question.id, "expected_anchors").into());
             }
             if question
                 .answer_kinds

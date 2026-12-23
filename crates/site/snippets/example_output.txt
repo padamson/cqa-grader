@@ -10,3 +10,4 @@ https://w3id.org/wine-linkml/benchmark: grading cqa-grader baseline 0.1.0 over w
   cq-08 comparison+attribution  unanswered  recall 1.00  precision 0.18  retrieved 50
     order-matched (allowed): the question is ordered by `rank`, and the attempt gives no sequence
 7 questions: 5 passed, 2 unanswered, 0 wrong
+mean recall 1.00  mean precision 0.11

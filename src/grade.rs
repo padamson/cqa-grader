@@ -364,6 +364,30 @@ pub struct Summary {
     pub unattempted: usize,
 }
 
+/// Recall and precision over a whole benchmark, each the mean of its value
+/// on every question. A question the trace did not attempt counts as zero
+/// in both. They measure a retriever's progress and never decide a grade.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Means {
+    /// The mean of each question's [`recall`](QuestionResult::recall).
+    pub recall: f64,
+    /// The mean of each question's [`precision`](QuestionResult::precision).
+    pub precision: f64,
+}
+
+impl Means {
+    /// The means over `results`, one per question of the benchmark.
+    fn over(results: &[QuestionResult]) -> Self {
+        let mean = |of: fn(&QuestionResult) -> f64| {
+            results.iter().map(of).sum::<f64>() / results.len() as f64
+        };
+        Means {
+            recall: mean(|r| r.recall),
+            precision: mean(|r| r.precision),
+        }
+    }
+}
+
 /// A graded trace.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Report {
@@ -385,6 +409,8 @@ pub struct Report {
     pub passed: bool,
     /// The counts.
     pub summary: Summary,
+    /// Mean recall and precision over the benchmark's questions.
+    pub means: Means,
     /// One result per question, in `cqa:id` order.
     pub results: Vec<QuestionResult>,
     /// Attempts at questions the benchmark does not hold. Not graded.
@@ -482,6 +508,10 @@ impl Report {
             out.push_str(&format!(", {} unattempted", s.unattempted));
         }
         out.push('\n');
+        out.push_str(&format!(
+            "mean recall {:.2}  mean precision {:.2}\n",
+            self.means.recall, self.means.precision
+        ));
         out
     }
 }
@@ -567,6 +597,7 @@ fn kinds_label(kinds: &[AnswerKind]) -> String {
 pub fn grade(benchmark: &Benchmark, trace: &Trace, allowed: Allowed) -> Result<Report> {
     trace.check()?;
     benchmark.check_targets()?;
+    benchmark.check_questions()?;
     if trace.benchmark != benchmark.id {
         return Err(Error::Trace(format!(
             "trace is for benchmark {:?}, grading against {:?}",
@@ -625,6 +656,7 @@ pub fn grade(benchmark: &Benchmark, trace: &Trace, allowed: Allowed) -> Result<R
         passed: results.iter().all(|r| !r.rejected),
         allowed,
         summary,
+        means: Means::over(&results),
         results,
         unknown_attempts,
     })
@@ -1165,6 +1197,57 @@ mod tests {
     }
 
     #[test]
+    fn an_unattempted_question_counts_as_zero_in_the_means() {
+        let b = wine();
+        let report = graded(&b, vec![perfect(b.question("cq-02").unwrap())]);
+
+        // One perfect attempt, and every other question left out.
+        let share = 1.0 / b.questions.len() as f64;
+        assert!((report.means.recall - share).abs() < 1e-9, "{report:?}");
+        assert!((report.means.precision - share).abs() < 1e-9, "{report:?}");
+    }
+
+    #[test]
+    fn a_benchmark_built_with_no_mean_to_give_is_refused_as_its_own_fault() {
+        // The readers refuse both; a benchmark built in code skips them.
+        let b = wine();
+        let t = trace_with(&b, Vec::new());
+        let mut unasked = b.clone();
+        unasked.questions.clear();
+        let mut unanchored = b.clone();
+        unanchored.questions[1].expected_anchors.clear();
+        let question = unanchored.questions[1].id.clone();
+
+        for (built, refusal) in [
+            (unasked, Refusal::NoQuestions(b.iri.clone())),
+            (
+                unanchored,
+                Refusal::Missing {
+                    record: question,
+                    slot: "expected_anchors",
+                },
+            ),
+        ] {
+            match grade(&built, &t, Allowed::default()) {
+                Err(Error::Benchmark(r)) => assert_eq!(r, refusal),
+                other => panic!("expected {refusal:?}, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn low_means_do_not_fail_a_grade() {
+        let b = wine();
+        let noisy = b.questions.iter().map(|q| with_noise(perfect(q), 500));
+
+        let report = graded(&b, noisy.collect());
+
+        let precision = report.means.precision;
+        assert!(precision > 0.0 && precision < 0.02, "{precision}");
+        assert!(report.passed, "{}", report.to_text());
+    }
+
+    #[test]
     fn unknown_attempts_are_listed_not_graded() {
         let b = wine();
         let mut attempts: Vec<Attempt> = b.questions.iter().map(perfect).collect();
@@ -1316,8 +1399,8 @@ mod tests {
         let text = graded(&b, attempts).to_text();
         let n = b.questions.len();
         assert!(
-            text.ends_with(&format!(
-                "{n} questions: {n} passed, 0 unanswered, 0 wrong\n"
+            text.contains(&format!(
+                "\n{n} questions: {n} passed, 0 unanswered, 0 wrong\n"
             )),
             "{text}"
         );

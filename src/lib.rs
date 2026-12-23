@@ -37,7 +37,8 @@ pub mod trace;
 pub use baseline::Baseline;
 pub use benchmark::{AnswerKind, Benchmark, Limits, Order, Question, Refusal, Unread};
 pub use grade::{
-    Allow, Allowed, Check, CheckName, Failure, Outcome, QuestionResult, Report, Summary, grade,
+    Allow, Allowed, Check, CheckName, Failure, Means, Outcome, QuestionResult, Report, Summary,
+    grade,
 };
 pub use trace::{Attempt, Graph, GraphFile, System, TRACE_FORMAT, Trace};
 

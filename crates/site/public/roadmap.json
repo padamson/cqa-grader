@@ -2,8 +2,8 @@
   "milestone": "0.2.0",
   "next_milestone": "0.3.0",
   "themes": {
-    "0.2.0": "A trace names its schema",
-    "0.3.0": "One score per run"
+    "0.2.0": "One score per run",
+    "0.3.0": "A trace names its schema"
   },
   "items": [
     {
@@ -28,26 +28,11 @@
       ]
     },
     {
-      "id": "roadmap-now-schema-version",
-      "title": "A trace names the schema its graph conforms to",
-      "blurb": "The benchmark pins its target schema and that schema's release as well as its dataset. The trace records them too, the baseline reads them from the graph it was given, and grading refuses a trace whose schema or schema release is not the benchmark's target. Waits on panschema stating the schema's release in the graphs it publishes: they give the schema and the version its file declares, which can differ from the release.",
-      "horizon": "now",
-      "acceptance": [
-        {
-          "criterion": "A trace whose schema or schema release differs from the benchmark's target is refused with exit code 2",
-          "test": "tests/cli.rs::a_trace_for_another_schema_version_is_a_usage_error"
-        },
-        {
-          "criterion": "The baseline reads the schema and its release from the graph, never from the benchmark",
-          "test": "tests/cli.rs::the_baseline_reads_the_schema_from_the_graph"
-        }
-      ]
-    },
-    {
-      "id": "roadmap-next-scores",
+      "id": "roadmap-now-scores",
       "title": "Scores across a benchmark",
       "blurb": "Mean recall and precision over every question in the benchmark, so a retriever's progress shows as one pair of numbers per run. They are reported and never decide the grade.",
-      "horizon": "next",
+      "horizon": "now",
+      "status": "done",
       "acceptance": [
         {
           "criterion": "The report gives mean recall and mean precision over the benchmark's questions, each question counted once, in text and in JSON",
@@ -60,6 +45,22 @@
         {
           "criterion": "The means never decide the grade: a trace whose every question passes still passes when they are low",
           "test": "src/grade.rs::low_means_do_not_fail_a_grade"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-next-schema-version",
+      "title": "A trace names the schema its graph conforms to",
+      "blurb": "The benchmark pins its target schema and that schema's release as well as its dataset. The trace records them too, the baseline reads them from the graph it was given, and grading refuses a trace whose schema or schema release is not the benchmark's target. Waits on panschema stating the schema's release in the graphs it publishes: they give the schema and the version its file declares, which can differ from the release.",
+      "horizon": "next",
+      "acceptance": [
+        {
+          "criterion": "A trace whose schema or schema release differs from the benchmark's target is refused with exit code 2",
+          "test": "tests/cli.rs::a_trace_for_another_schema_version_is_a_usage_error"
+        },
+        {
+          "criterion": "The baseline reads the schema and its release from the graph, never from the benchmark",
+          "test": "tests/cli.rs::the_baseline_reads_the_schema_from_the_graph"
         }
       ]
     },

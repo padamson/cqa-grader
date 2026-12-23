@@ -548,6 +548,49 @@ fn perfect_trace() -> Trace {
 }
 
 #[test]
+fn the_report_gives_mean_recall_and_precision() {
+    // cq-02 has one anchor and is retrieved with three stray records
+    // (recall 1, precision 1/4); cq-03 has two and one is reached (recall
+    // 1/2, precision 1). The other five are not attempted, and an attempt
+    // at a question wine does not hold is not counted.
+    let anchors = |id: &str| {
+        wine_benchmark()
+            .question(id)
+            .unwrap()
+            .expected_anchors
+            .clone()
+    };
+    let mut noisy = Attempt::empty("cq-02");
+    noisy.retrieved = anchors("cq-02");
+    noisy
+        .retrieved
+        .extend((0..3).map(|i| format!("https://example.org/stray/{i}")));
+    let mut short = Attempt::empty("cq-03");
+    short.retrieved = anchors("cq-03").into_iter().take(1).collect();
+    let mut stray = Attempt::empty("cq-99");
+    stray.retrieved = anchors("cq-02");
+    let mut trace = perfect_trace();
+    trace.attempts = vec![noisy, short, stray];
+    let dir = tempdir();
+    let path = dir.join("trace.json");
+    trace.write(&path).unwrap();
+
+    let (_, json) = grade_json(&path, &[]);
+    let text = grade_cmd(&path).output().unwrap().stdout;
+
+    for (mean, expected) in [("recall", 1.5 / 7.0), ("precision", 1.25 / 7.0)] {
+        let given = json["means"][mean].as_f64().unwrap();
+        assert!((given - expected).abs() < 1e-9, "{mean}: {json}");
+    }
+    let text = String::from_utf8(text).unwrap();
+    assert_eq!(
+        text.lines().last(),
+        Some("mean recall 0.21  mean precision 0.18"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_failing_trace_exits_one() {
     let dir = tempdir();
     let trace = empty_trace(&dir, &wine_benchmark().id, wine_target());
@@ -805,9 +848,9 @@ fn the_documented_trace_is_read_as_written() {
 }
 
 #[test]
-fn the_documented_file_line_is_the_one_the_baseline_prints_for_wine() {
-    // The README and the site's example carry wine.ttl's digest, which a
-    // fixture regeneration moves.
+fn the_documented_file_line_and_means_are_what_the_baseline_prints_for_wine() {
+    // The README and the site's example carry wine.ttl's digest and the
+    // baseline's means over it, which a fixture regeneration moves.
     let out = over_wine("grade", &[&common::fixture_path("wine.ttl")])
         .args(["--baseline", "--allow", "unanswered"])
         .output()
@@ -823,8 +866,11 @@ fn the_documented_file_line_is_the_one_the_baseline_prints_for_wine() {
     let readme = std::fs::read_to_string(root.join("README.md")).unwrap();
     let example =
         std::fs::read_to_string(root.join("crates/site/snippets/example_output.txt")).unwrap();
+    let means = stdout.lines().last().unwrap();
     for (name, text) in [("README.md", &readme), ("example_output.txt", &example)] {
-        assert!(text.lines().any(|l| l == file_line), "{name}: {file_line}");
+        for line in [file_line, means] {
+            assert!(text.lines().any(|l| l == line), "{name}: {line}");
+        }
     }
     // Once in the example output, once in the trace's `files` example.
     assert_eq!(readme.matches(digest).count(), 2, "{digest}");

@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- The report gives mean recall and mean precision over the benchmark's
+  questions, as its last line in text and as `means` in JSON. A question
+  the trace did not attempt counts as zero in both. They never decide the
+  grade. The library's `Report` requires `means`, so it does not read a
+  JSON report 0.1.0 wrote.
+
 ### Changed
 
 - A benchmark's LinkML YAML is read with `panschema-model` 0.7, which is
