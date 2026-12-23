@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-23
+
 ### Added
 
 First release. The README has the details of each.
@@ -20,4 +22,5 @@ First release. The README has the details of each.
   (0.3), the one thing a system has to write to be graded.
 - The `cqa_grader` library does the same from Rust.
 
-[Unreleased]: https://github.com/padamson/cqa-grader/commits/main
+[Unreleased]: https://github.com/padamson/cqa-grader/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/padamson/cqa-grader/releases/tag/v0.1.0
