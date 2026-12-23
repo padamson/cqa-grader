@@ -1,0 +1,180 @@
+id: https://w3id.org/cqa-grader/trace
+name: cqa_grader_trace
+title: cqa-grader trace
+description: |-
+  What a system did with each question of a cqa benchmark: the records its
+  retrieval reached and the records its answer rests on. A trace is the
+  only thing a graded system hands cqa-grader. This schema describes trace
+  format 0.3, and each format has its own version of the schema.
+license: MIT OR Apache-2.0
+version: "0.3"
+prefixes:
+  linkml: https://w3id.org/linkml/
+  trace: https://w3id.org/cqa-grader/trace/
+default_prefix: trace
+default_range: string
+imports:
+- linkml:types
+enums:
+  TraceFormat:
+    description: The trace format this version of the schema describes.
+    permissible_values:
+      "0.3":
+        description: Names every graph a trace was made over, and the files it was loaded from.
+types:
+  Sha256:
+    description: A SHA-256 digest, as 64 lowercase hex digits.
+    typeof: string
+    pattern: ^[0-9a-f]{64}$
+classes:
+  Trace:
+    description: A system's attempts at every question in one benchmark.
+    tree_root: true
+    slots:
+    - trace_format
+    - benchmark
+    - graphs
+    - files
+    - system
+    - attempts
+    slot_usage:
+      graphs:
+        description: |-
+          The graphs the attempts were made over, one per dataset. Grading
+          refuses a trace whose graphs are not the benchmark's targets,
+          since anchors written against one version of a dataset say
+          nothing about retrieval over another.
+        required: true
+        minimum_cardinality: 1
+  System:
+    description: The system that produced a trace.
+    slots:
+    - name
+    - version
+    - notes
+    slot_usage:
+      name:
+        description: A name for the system under test.
+  Graph:
+    description: A dataset a system ran over, named the way a benchmark names its targets.
+    slots:
+    - dataset
+    - dataset_version
+  GraphFile:
+    description: A file a system loaded its graph from.
+    slots:
+    - name
+    - sha256
+    - graphs
+    slot_usage:
+      name:
+        description: |-
+          The file's name, without the directory it was read from. Two
+          files with one name are told apart by their digests.
+      graphs:
+        description: |-
+          The datasets the file states it holds, each at its version, every
+          one among the trace's graphs. A file that states none still adds
+          its triples to the graph a system answers from.
+  Attempt:
+    description: What a system did with one question.
+    slots:
+    - question
+    - retrieved
+    - cited
+    - asserts_absence
+    - answer
+    - sequence
+slots:
+  trace_format:
+    description: The trace format version.
+    range: TraceFormat
+    required: true
+  benchmark:
+    description: |-
+      The cqa:id of the benchmark these attempts answer (for wine,
+      https://w3id.org/wine-linkml/benchmark).
+    required: true
+  graphs:
+    description: Datasets, each at a version.
+    range: Graph
+    multivalued: true
+    inlined_as_list: true
+    list_elements_unique: true
+  files:
+    description: |-
+      The files the system loaded its graph from, in the order it loaded
+      them. A trace may leave them out, and a report on it then names none.
+    range: GraphFile
+    multivalued: true
+    inlined_as_list: true
+  system:
+    description: The system under test.
+    range: System
+    required: true
+    inlined: true
+  attempts:
+    description: One attempt per question. A question with no attempt fails.
+    range: Attempt
+    required: true
+    multivalued: true
+    inlined_as_list: true
+  name:
+    description: A name.
+    required: true
+  version:
+    description: The system's version, if it has one.
+  notes:
+    description: |-
+      Anything else worth recording about this run (a configuration, a
+      commit, a date). Free text; never read by the grader.
+  dataset:
+    description: |-
+      The dataset, as the benchmark's target names it: the cqa:dataset of a
+      cqa:target_datasets entry (for wine, worked-example).
+    required: true
+  dataset_version:
+    description: |-
+      The dataset's version, as the entry's pav:version gives it. A
+      pre-release (0.2.1-dev) is graded as its release (0.2.1).
+    required: true
+  sha256:
+    description: The SHA-256 of the file's bytes.
+    range: Sha256
+    required: true
+  question:
+    description: |-
+      The question's cqa:id in the benchmark (for wine, cq-03). No two
+      attempts are at one question, which cqa-grader checks.
+    # Not a key, which would let attempts be written as a map by question.
+    required: true
+  retrieved:
+    description: Every record retrieval reached, as IRIs into the target graph.
+    range: uri
+    multivalued: true
+    list_elements_unique: true
+  cited:
+    description: The records the answer rests on. Must be among retrieved.
+    range: uri
+    multivalued: true
+    list_elements_unique: true
+  asserts_absence:
+    description: |-
+      Whether the system reports that the graph holds no record joining the
+      entities the question names. A closed-world negative is graded on
+      this: reaching the anchors and then saying "none on record" is a
+      different outcome from reaching them and saying nothing. False when
+      left out.
+    range: boolean
+  answer:
+    description: |-
+      The prose answer, if the system wrote one. The deterministic tier
+      never reads it; a judge scoring it against ground_truth would.
+  sequence:
+    description: |-
+      The records the answer gives, in the order it gives them, as IRIs
+      into the target graph, for a question the key orders. No record
+      appears twice.
+    range: uri
+    multivalued: true
+    list_elements_unique: true

@@ -176,3 +176,37 @@ fn entry_points_alone_are_not_enough() {
         .collect();
     assert!(failed.contains(&"cq-04"), "{}", report.to_text());
 }
+
+#[test]
+fn a_baseline_trace_conforms_to_the_trace_schema() {
+    // Over a file, so the trace names one, with every optional field set,
+    // including those the baseline does not write itself.
+    let benchmark = common::wine_benchmark();
+    let mut trace = Baseline::from_paths([common::fixture_path("wine.ttl")])
+        .unwrap()
+        .run(&benchmark, benchmark.target_datasets.clone(), 1)
+        .unwrap();
+    trace.attempts[0].sequence = Some(trace.attempts[0].cited.iter().cloned().collect());
+    trace.attempts[0].asserts_absence = true;
+    trace.attempts[0].answer = Some("One.".into());
+    trace.system.notes = Some("a run".into());
+
+    assert_eq!(violations(&trace.to_json().unwrap()), Vec::<String>::new());
+}
+
+/// Where a trace, as JSON, departs from `schemas/trace.yaml`.
+fn violations(trace: &str) -> Vec<String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("schemas/trace.yaml");
+    let loaded = panschema_model::import_resolve::load_schema(
+        &path,
+        &panschema_model::yaml_reader::YamlReader::new(),
+    )
+    .unwrap();
+    assert_eq!(loaded.warnings, [], "the trace schema loads with warnings");
+    // JSON is YAML, which is what the model crate reads data as.
+    let data = serde_norway::from_str(trace).unwrap();
+    panschema_model::validate::validate_instance_data(&loaded.schema, &data)
+        .iter()
+        .map(|v| format!("{}: {}", v.record, v.kind.detail()))
+        .collect()
+}
