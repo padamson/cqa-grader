@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- A benchmark's LinkML YAML is read with `panschema-model` 0.7, which is
+  stricter about lists. A key 0.1.0 read is now refused if it writes one
+  bare value where a slot takes a list (`expected_anchors: r1`), or a list
+  where a slot takes one value, even a list of one or none. A key that
+  writes records inline where its schema has a slot refer to them is
+  refused too.
+
 ## [0.1.0] - 2026-12-23
 
 ### Added

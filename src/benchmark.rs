@@ -18,7 +18,7 @@ use std::path::Path;
 use oxigraph::store::Store;
 use panschema_model::LoadedDataset;
 use panschema_model::instances::{
-    Instance, InstanceValue, ScalarValue, instance_iri_string, scalar_to_display,
+    Instance, InstanceValue, ScalarValue, ValueShape, instance_iri_string, scalar_to_display,
 };
 use panschema_model::linkml_resolve::expand_curie_or_verbatim;
 use panschema_model::yaml_reader::YamlReader;
@@ -189,8 +189,9 @@ pub enum Refusal {
         /// The slot.
         slot: &'static str,
     },
-    /// A record has more than one value where it may have one.
-    #[error("{record}: more than one {slot}")]
+    /// A record has several values, or a YAML list of any length, where it
+    /// may have one value.
+    #[error("{record}: `{slot}` takes one value, not several or a list")]
     MoreThanOne {
         /// The record's id, or its IRI in angle brackets where the slot is
         /// its id.
@@ -219,6 +220,14 @@ pub enum Refusal {
         slot: &'static str,
         /// What it holds instead.
         kind: String,
+    },
+    /// One value, not in a list, at a slot that takes a list.
+    #[error("{record}: `{slot}` takes a list, and holds one value that is not in one")]
+    NotAList {
+        /// The record's id.
+        record: String,
+        /// The slot.
+        slot: &'static str,
     },
     /// An answer kind outside `cqa:AnswerKindEnum`.
     #[error("{question}: unknown answer kind `{kind}`")]
@@ -377,6 +386,16 @@ pub enum Unread {
         /// Why it could not be read.
         reason: String,
     },
+    /// Records written inline where the schema has the slot refer to them.
+    #[error("{}`{slot}` refers to records, and {count} written inline there", record.as_ref().map_or(String::new(), |r| format!("{r}: ")))]
+    UndeclaredInlining {
+        /// The id of the record whose slot holds them, if it has one.
+        record: Option<String>,
+        /// The slot.
+        slot: String,
+        /// How many are written inline.
+        count: usize,
+    },
     /// An id the benchmark shares with a record, so no benchmark was read.
     #[error("{0}: the benchmark and a record share this id, so no Benchmark was read")]
     RootCollision(String),
@@ -417,7 +436,7 @@ impl Benchmark {
             panschema_model::load_dataset(schema.as_ref(), data.as_ref(), &YamlReader::new())
                 .map_err(|failure| Refusal::Load {
                     error: failure.to_string(),
-                    warnings: failure.warnings,
+                    warnings: failure.warnings.into_iter().map(|w| w.message).collect(),
                 })?;
         Self::from_loaded(&loaded)
     }
@@ -459,8 +478,7 @@ impl Benchmark {
         let unread: Vec<Unread> = loaded
             .warnings
             .iter()
-            .cloned()
-            .map(Unread::Warning)
+            .map(|w| Unread::Warning(w.message.clone()))
             .chain(set.expansion_gaps.iter().map(|g| Unread::Unexpanded {
                 record: named(&g.record),
                 slot: g.slot.clone(),
@@ -483,6 +501,15 @@ impl Benchmark {
                         slot: e.slot.clone(),
                         key: e.key.clone(),
                         reason: e.reason.clone(),
+                    }),
+            )
+            .chain(
+                set.undeclared_inlinings
+                    .iter()
+                    .map(|i| Unread::UndeclaredInlining {
+                        record: i.record.as_ref().map(named),
+                        slot: i.slot.clone(),
+                        count: i.count,
                     }),
             )
             .chain(
@@ -545,7 +572,7 @@ impl Benchmark {
                 })
                 .collect::<std::result::Result<_, _>>()?;
             questions.push(Question {
-                iri: instance_iri_string(&loaded.schema, record),
+                iri: record_iri(&loaded.schema, record)?,
                 question: required(record, "question")?,
                 ground_truth: required(record, "ground_truth")?,
                 answer_kinds,
@@ -588,7 +615,7 @@ impl Benchmark {
             target_schema_version,
             target_datasets,
             limits,
-            iri: instance_iri_string(&loaded.schema, benchmark),
+            iri: record_iri(&loaded.schema, benchmark)?,
             questions,
         }
         .checked()
@@ -1372,6 +1399,11 @@ fn texts(record: &Instance, name: &str, slot: &'static str, scalars: bool) -> Re
                 value: scalar_to_display(scalar),
             }
             .into()),
+            InstanceValue::Unexpected(ValueShape::NotAList) => Err(Refusal::NotAList {
+                record: name.into(),
+                slot,
+            }
+            .into()),
             InstanceValue::Unexpected(kind) => Err(Refusal::NotText {
                 record: name.into(),
                 slot,
@@ -1387,6 +1419,7 @@ fn texts(record: &Instance, name: &str, slot: &'static str, scalars: bool) -> Re
 /// one reads too, as the Turtle reader reads any literal's text, and a
 /// float reads by value, as it reads a decimal, so `4.0` is `4`.
 fn number(record: &Instance, slot: &'static str) -> Result<Option<String>> {
+    not_a_list(record, &record.id, slot)?;
     one(texts(record, &record.id, slot, true)?, &record.id, slot)
 }
 
@@ -1436,6 +1469,14 @@ fn setting<T: std::str::FromStr>(
         .transpose()
 }
 
+/// The IRI panschema gives `record`, which it gives any record with an id.
+fn record_iri(
+    schema: &panschema_model::linkml::SchemaDefinition,
+    record: &Instance,
+) -> Result<String> {
+    instance_iri_string(schema, record).ok_or_else(|| Refusal::missing(&record.id, "id").into())
+}
+
 /// A record's one value at `slot`, which it must have.
 fn required(record: &Instance, slot: &'static str) -> Result<String> {
     single(record, slot)?.ok_or_else(|| Refusal::missing(&record.id, slot).into())
@@ -1448,7 +1489,22 @@ fn single(record: &Instance, slot: &'static str) -> Result<Option<String>> {
 
 /// `single`, with a refusal naming the record `name` rather than its id.
 fn single_as(record: &Instance, name: &str, slot: &'static str) -> Result<Option<String>> {
+    not_a_list(record, name, slot)?;
     one(values_as(record, name, slot)?, name, slot)
+}
+
+/// Refuses a list at a slot that takes one value, as the Turtle reader
+/// refuses two: panschema gives the list as one value of the wrong shape.
+fn not_a_list(record: &Instance, name: &str, slot: &'static str) -> Result<()> {
+    let found = record.slot_values.iter().find(|v| v.slot == slot);
+    match found.map(|v| v.values.as_slice()) {
+        Some([InstanceValue::Unexpected(ValueShape::List)]) => Err(Refusal::MoreThanOne {
+            record: name.into(),
+            slot,
+        }
+        .into()),
+        _ => Ok(()),
+    }
 }
 
 /// The one value in `found`, refusing two or more as a record `name` with
@@ -2010,10 +2066,40 @@ target_datasets:
     #[test]
     fn a_load_warning_is_refused() {
         let mut load = loaded(&yaml_benchmark_with(YAML_QUESTION));
-        load.warnings.push("something was skipped".into());
+        load.warnings
+            .push(panschema_model::import_resolve::LoadWarning::new(
+                "cqa.yaml",
+                "test",
+                "something was skipped",
+            ));
         assert_eq!(
             refusal(Benchmark::from_loaded(&load)),
             Refusal::PartlyRead(vec![Unread::Warning("something was skipped".into())])
+        );
+    }
+
+    #[test]
+    fn records_inline_where_the_schema_has_references_are_refused() {
+        // cqa declares every slot that holds records inline, so the finding
+        // is put in the load, as a schema that does not would raise it.
+        let mut load = loaded(&yaml_benchmark_with(YAML_QUESTION));
+        load.instances
+            .undeclared_inlinings
+            .push(panschema_model::instances::UndeclaredInlining {
+                record: Some("b".into()),
+                slot: "competency_question_answers".into(),
+                ranges: vec!["CompetencyQuestionAnswer".into()],
+                count: 1,
+                multivalued: true,
+                inlined: None,
+            });
+        assert_eq!(
+            read_past(Benchmark::from_loaded(&load)),
+            [Unread::UndeclaredInlining {
+                record: Some("b".into()),
+                slot: "competency_question_answers".into(),
+                count: 1,
+            }]
         );
     }
 
@@ -2178,6 +2264,51 @@ target_datasets:
             matches!(&refusal, Refusal::NotText { record, slot: "question", .. } if record == "q1"),
             "{refusal:?}"
         );
+    }
+
+    #[test]
+    fn a_list_within_a_list_of_anchors_is_refused_as_no_text() {
+        // Not as more than one value, which a list slot may have.
+        let refusal = refused(&yaml_question_with("[r1]", "[[r1, r2]]"));
+        assert_eq!(
+            refusal,
+            Refusal::NotText {
+                record: "q1".into(),
+                slot: "expected_anchors",
+                kind: "a list".into(),
+            }
+        );
+    }
+
+    #[test]
+    fn one_bare_value_where_a_list_belongs_is_refused_as_that() {
+        for (list, bare, slot) in [
+            ("[r1]", "r1", "expected_anchors"),
+            ("[lookup]", "lookup", "answer_kind"),
+        ] {
+            assert_eq!(
+                refused(&yaml_question_with(list, bare)),
+                Refusal::NotAList {
+                    record: "q1".into(),
+                    slot,
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn a_list_of_any_length_at_a_slot_for_one_value_is_refused_as_a_list() {
+        for list in ["[]", "[One.]", "[One., Two.]"] {
+            let refusal = refused(&yaml_question_with(
+                "ground_truth: One.",
+                &format!("ground_truth: {list}"),
+            ));
+            assert_eq!(
+                refusal.to_string(),
+                "q1: `ground_truth` takes one value, not several or a list",
+                "{list}"
+            );
+        }
     }
 
     #[test]

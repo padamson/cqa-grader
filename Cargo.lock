@@ -525,13 +525,15 @@ dependencies = [
 
 [[package]]
 name = "panschema-model"
-version = "0.6.0"
+version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9e68ca7976ea0abe5fe385e5072ea11fd433d54d0571e3ebd5a7d6c83e3e2d5d"
+checksum = "b79a13710f6efd7e7534cad049599a520a04259e79a93b55b5f8be304bf346a9"
 dependencies = [
  "mutants",
+ "regex",
  "semver",
  "serde",
+ "serde_json",
  "serde_norway",
  "thiserror",
 ]
