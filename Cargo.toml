@@ -9,6 +9,19 @@ repository = "https://github.com/padamson/cqa-grader"
 authors = ["Paul Adamson"]
 categories = ["command-line-utilities", "development-tools::testing"]
 keywords = ["knowledge-graph", "benchmark", "rdf", "evaluation", "linkml"]
+# What someone installing the crate needs, so a new repo-only file stays out
+# by default. `tests/` stays out: it reads files under `crates/site/`, which
+# cannot be packaged. `schemas/` is the contract with graded systems.
+include = [
+    "/src/",
+    "/build.rs",
+    "/build/",
+    "/schemas/",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE-APACHE",
+    "/LICENSE-MIT",
+]
 
 [[bin]]
 name = "cqa-grader"
