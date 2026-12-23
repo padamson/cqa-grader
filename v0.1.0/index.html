@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>cqa-grader: grade what a graph retriever found</title>
+    <meta
+      name="description"
+      content="A cqa benchmark gives each of an ontology's competency questions an answer key. cqa-grader checks what a system retrieved and cited against that key, question by question, with no language model in the loop."
+    />
+    <!-- OG/Twitter tags so crawlers see content even though the page is CSR/WASM. -->
+    <link rel="canonical" href="https://padamson.github.io/cqa-grader/" />
+    <meta property="og:title" content="cqa-grader: grade what a graph retriever found" />
+    <meta
+      property="og:description"
+      content="Check what a system retrieved and cited against the answer key for a graph's competency questions."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://padamson.github.io/cqa-grader/" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="stylesheet" href="/cqa-grader/v0.1.0/input-cd5ec08839187665.css" integrity="sha384-hVjqY9ajI1m45QGGeUFiQq4llXoERAeaPb1D2hIqn0bJO/fuIirL5b49e6h5L1oB"/>
+    <!-- Receipts (written by the dogfood test) and the architecture tree
+         (written by `asbuilt docs`). Copied on every build, so they
+         survive `trunk serve` rebuilds. -->
+    
+    
+    <!-- The architecture pages' palette, linked from the tree as
+         ../architecture.css (`[docs] stylesheet` in asbuilt.toml). -->
+    
+    <!-- The roadmap's data, at the build's root: the dev build's copy is
+         the current roadmap every version fetches (src/roadmap.rs). -->
+    
+    <!-- The brand from the repo's brand/ directory: the fonts (OFL,
+         licenses alongside) beside the built stylesheet, and the mark as
+         the favicon. -->
+    
+    
+    <link rel="icon" type="image/svg+xml" href="mark.svg" />
+  <link rel="modulepreload" href="/cqa-grader/v0.1.0/cqa-grader-site-fb7e99c28fa2bce1.js" crossorigin="anonymous" integrity="sha384-9QSktMn2peAlBIMqAJSFnwYKz/h0aJGpQ4VOq7XyDX+7GZUSnxqK2CY4eCVoNkHq"><link rel="preload" href="/cqa-grader/v0.1.0/cqa-grader-site-dca1d70519253223_bg.wasm" crossorigin="anonymous" integrity="sha384-7sCh8U72QgudV7oEGPBaRpKHjf612vqxVaZ5EleZFlKq89Fs+h4oGb4fNBT51l4G" as="fetch" type="application/wasm"></head>
+  <body>
+<script type="module">
+import init, * as bindings from '/cqa-grader/v0.1.0/cqa-grader-site-fb7e99c28fa2bce1.js';
+
+const wasm = await init({ module_or_path: '/cqa-grader/v0.1.0/cqa-grader-site-dca1d70519253223_bg.wasm' });
+
+
+window.wasmBindings = bindings;
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script></body>
+</html>

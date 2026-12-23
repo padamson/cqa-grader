@@ -1,0 +1,415 @@
+{
+  "milestone": "0.1.0",
+  "next_milestone": "0.2.0",
+  "themes": {
+    "0.1.0": "A pass means the question was answered",
+    "0.2.0": "A trace names its schema"
+  },
+  "items": [
+    {
+      "id": "roadmap-now-false-absence",
+      "title": "\"None on record\" only where it's true",
+      "blurb": "An attempt that says \"none on record\" for a question whose answer is on record fails. The baseline never says it: which records a negative is about is written in the key, not the question.",
+      "horizon": "now",
+      "acceptance": [
+        {
+          "criterion": "An attempt that says \"none on record\" for a question whose answer is on record fails",
+          "test": "src/grade.rs::absence_on_a_positive_question_is_unwarranted"
+        },
+        {
+          "criterion": "The baseline never says \"none on record\"",
+          "test": "tests/integration.rs::the_baseline_never_asserts_absence"
+        },
+        {
+          "criterion": "The baseline leaves only closed-world negatives and ordered questions unanswered, failing only their own checks",
+          "test": "tests/integration.rs::the_baseline_leaves_only_negatives_and_orders_unanswered"
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "roadmap-now-graphs",
+      "title": "Grade a graph published as several files",
+      "blurb": "baseline --graph can repeat, so a schema that publishes one Turtle file per dataset no longer has to be concatenated first.",
+      "horizon": "now",
+      "status": "done",
+      "acceptance": [
+        {
+          "criterion": "--graph may be given more than once, and every file loads into one store",
+          "test": "tests/cli.rs::baseline_reads_every_graph_given"
+        },
+        {
+          "criterion": "A graph split across files retrieves the same as the whole",
+          "test": "src/baseline.rs::a_split_graph_retrieves_like_the_whole"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-now-trace-version",
+      "title": "A trace names the graph it was run over",
+      "blurb": "A trace records the dataset and version it retrieved over, and grading refuses one whose dataset or version is not the benchmark's target, so a trace from an older graph is not graded against the current key.",
+      "horizon": "now",
+      "status": "done",
+      "acceptance": [
+        {
+          "criterion": "A trace whose dataset or version differs from the benchmark's target is refused with exit code 2",
+          "test": "tests/cli.rs::a_trace_for_another_dataset_or_version_is_a_usage_error"
+        },
+        {
+          "criterion": "The baseline records the dataset and version of the graph it was given, never the benchmark's",
+          "test": "tests/cli.rs::the_baseline_records_the_graph_it_ran_over"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-now-unanswered",
+      "title": "Tell an unanswered negative from a wrong answer",
+      "blurb": "An attempt that reaches a negative's records and says nothing has left it unanswered; one that says \"none on record\" where the answer is on record is wrong. Grading reports the two apart, so a CI can let the unanswered through and still fail a wrong answer from a system that, like the baseline, leaves negatives unanswered.",
+      "horizon": "now",
+      "status": "done",
+      "acceptance": [
+        {
+          "criterion": "A negative reached and left unanswered is reported apart from a wrong answer",
+          "test": "src/grade.rs::an_unanswered_negative_is_not_a_wrong_answer"
+        },
+        {
+          "criterion": "Grading can let unanswered questions through, and the baseline over wine then passes",
+          "test": "tests/cli.rs::the_baseline_gives_no_wrong_answers"
+        },
+        {
+          "criterion": "Any wrong answer still fails it",
+          "test": "tests/cli.rs::a_wrong_answer_fails_with_unanswered_allowed"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-now-grade-in-one-run",
+      "title": "Grade the baseline in one step",
+      "blurb": "grade --baseline runs the baseline and grades its trace in one run, so a benchmark's CI carries no trace file between two commands.",
+      "horizon": "now",
+      "status": "done",
+      "acceptance": [
+        {
+          "criterion": "grade --baseline reports and exits as baseline then grade do, with unanswered allowed and without",
+          "test": "tests/cli.rs::grading_the_baseline_in_one_run_matches_baseline_then_grade"
+        },
+        {
+          "criterion": "--save-trace writes the trace baseline would",
+          "test": "tests/cli.rs::save_trace_writes_the_trace_baseline_would"
+        },
+        {
+          "criterion": "A trace is graded alone: --trace with any of the baseline's flags is refused with exit code 2",
+          "test": "tests/cli.rs::a_trace_is_graded_alone"
+        },
+        {
+          "criterion": "A baseline named as some other graph is refused with exit code 2, naming --dataset and --dataset-version, and its saved trace is kept",
+          "test": "tests/cli.rs::a_baseline_named_off_target_points_at_the_flags_and_keeps_its_trace"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-now-graph-identity",
+      "title": "The baseline reads the graph's name from the graph",
+      "blurb": "A published graph states which dataset it holds and at what version, so the baseline reads them from the graph instead of taking --dataset and --dataset-version. The flags name a graph that states nothing, and are refused when they contradict one that does.",
+      "horizon": "now",
+      "status": "done",
+      "acceptance": [
+        {
+          "criterion": "The baseline records the dataset and version the graph states, and those the flags give for a graph that states none, never the benchmark's",
+          "test": "tests/cli.rs::the_baseline_records_the_graph_it_ran_over"
+        },
+        {
+          "criterion": "A flag that contradicts the graph's own statement is refused with exit code 2, naming both",
+          "test": "tests/cli.rs::a_flag_that_contradicts_the_graph_is_refused"
+        },
+        {
+          "criterion": "A graph that states no dataset, with no flags, is refused with exit code 2, naming the flags",
+          "test": "tests/cli.rs::a_graph_that_states_no_dataset_needs_the_flags"
+        },
+        {
+          "criterion": "Files that name one dataset at two versions are refused",
+          "test": "src/baseline.rs::files_naming_one_dataset_at_two_versions_are_refused"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-now-model",
+      "title": "Read the answer key from its source",
+      "blurb": "The key is read from the benchmark's YAML, through panschema's model of the cqa schema, instead of from its Turtle rendering.",
+      "horizon": "now",
+      "status": "done",
+      "acceptance": [
+        {
+          "criterion": "The YAML and Turtle readers give the same benchmark for wine",
+          "test": "src/benchmark.rs::yaml_and_turtle_readers_agree"
+        },
+        {
+          "criterion": "grade reads a benchmark given as YAML, with cqa's schema, and reports as it does from the Turtle",
+          "test": "tests/cli.rs::grading_from_the_yaml_matches_grading_from_the_turtle"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-now-budget",
+      "title": "A retrieval budget",
+      "blurb": "A benchmark can cap how many records an answer may retrieve for any one question (cqa 0.2's retrieval_budget), so retrieving the whole graph stops passing. An attempt over the cap ends over-limit: its evidence was there, at more cost than the benchmark allows. --allow over-limit lets it through.",
+      "horizon": "now",
+      "status": "done",
+      "acceptance": [
+        {
+          "criterion": "An attempt that retrieves more than the budget ends over-limit, failing budget-kept",
+          "test": "src/grade.rs::an_attempt_over_budget_is_over_limit"
+        },
+        {
+          "criterion": "An attempt that retrieves exactly the budget keeps it",
+          "test": "src/grade.rs::an_attempt_retrieving_exactly_the_budget_keeps_it"
+        },
+        {
+          "criterion": "A wrong answer over budget is still wrong",
+          "test": "src/grade.rs::a_wrong_answer_over_budget_is_wrong"
+        },
+        {
+          "criterion": "Both readers read the budget",
+          "test": "src/benchmark.rs::both_readers_read_the_retrieval_budget"
+        },
+        {
+          "criterion": "Both readers refuse a budget below a question's anchors",
+          "test": "src/benchmark.rs::a_budget_below_a_questions_anchors_is_refused"
+        },
+        {
+          "criterion": "--allow over-limit lets an over-limit question through",
+          "test": "src/grade.rs::over_limit_passes_only_when_allowed"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-now-citation-precision",
+      "title": "Citation precision",
+      "blurb": "A benchmark can set a floor on the share of an answer's citations that are among its question's anchors (cqa 0.2's citation_precision_floor), so citing everything that was retrieved stops passing. An answer under the floor ends over-limit; one that cites nothing is not held to it.",
+      "horizon": "now",
+      "status": "done",
+      "acceptance": [
+        {
+          "criterion": "An answer whose share of citations among the anchors is under the floor ends over-limit, failing precision-met",
+          "test": "src/grade.rs::citing_everything_falls_under_the_precision_floor"
+        },
+        {
+          "criterion": "A share exactly at the floor meets it",
+          "test": "src/grade.rs::a_citation_precision_at_the_floor_meets_it"
+        },
+        {
+          "criterion": "An answer that cites nothing is not held to the floor",
+          "test": "src/grade.rs::an_attempt_citing_nothing_is_not_held_to_the_floor"
+        },
+        {
+          "criterion": "A share above the floor passes, measured over what was cited, not what was retrieved",
+          "test": "src/grade.rs::a_share_above_the_floor_passes_however_much_was_retrieved"
+        },
+        {
+          "criterion": "Both readers read the floor",
+          "test": "src/benchmark.rs::both_readers_read_the_citation_precision_floor"
+        },
+        {
+          "criterion": "Both readers refuse a floor outside 0 to 1",
+          "test": "src/benchmark.rs::a_floor_outside_zero_to_one_is_refused"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-now-several-datasets",
+      "title": "Grade a trace against a benchmark that targets several datasets",
+      "blurb": "A cqa 0.2 benchmark can target several datasets, its anchors spread over them, as a schema that publishes one Turtle file per dataset does. The trace names every dataset it was run over, and grading refuses one that is not exactly the benchmark's targets, each at its version.",
+      "horizon": "now",
+      "status": "done",
+      "acceptance": [
+        {
+          "criterion": "A trace over every dataset a benchmark targets is graded",
+          "test": "tests/cli.rs::a_trace_over_every_target_dataset_is_graded"
+        },
+        {
+          "criterion": "A trace missing a target dataset is refused with exit code 2, naming it",
+          "test": "tests/cli.rs::a_trace_missing_a_target_dataset_is_a_usage_error"
+        },
+        {
+          "criterion": "A trace over a dataset the benchmark does not target is refused, naming it",
+          "test": "src/grade.rs::a_trace_over_a_dataset_the_benchmark_does_not_target_is_an_error_naming_it"
+        },
+        {
+          "criterion": "The Turtle reader reads every dataset a benchmark targets",
+          "test": "src/benchmark.rs::a_benchmark_targets_every_dataset_it_lists"
+        },
+        {
+          "criterion": "The YAML reader reads every dataset a benchmark targets",
+          "test": "src/benchmark.rs::a_yaml_benchmark_targets_every_dataset_it_lists"
+        },
+        {
+          "criterion": "A benchmark that lists one dataset twice is refused",
+          "test": "src/benchmark.rs::a_benchmark_targeting_one_dataset_twice_is_refused"
+        },
+        {
+          "criterion": "A trace in format 0.1 or 0.2, which names one graph, still reads and writes back out in its format",
+          "test": "src/trace.rs::an_older_trace_written_out_keeps_its_format"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-now-baseline-several-datasets",
+      "title": "Grade the baseline over several datasets",
+      "blurb": "A graph published one Turtle file per dataset gives the baseline one --graph per dataset. The baseline reads every dataset the files state and records each in its trace, so grade --baseline grades a benchmark that targets several.",
+      "horizon": "now",
+      "acceptance": [
+        {
+          "criterion": "grade --baseline, given one --graph file per target dataset, grades the benchmark",
+          "test": "tests/cli.rs::the_baseline_is_graded_over_every_target_dataset"
+        },
+        {
+          "criterion": "The baseline reads every dataset its graph files state",
+          "test": "src/baseline.rs::a_graph_stating_several_datasets_states_each"
+        },
+        {
+          "criterion": "A dataset node that names two datasets is refused",
+          "test": "src/baseline.rs::a_dataset_node_with_two_names_is_refused"
+        },
+        {
+          "criterion": "Flags that name none of the datasets the graph states are refused, naming them",
+          "test": "src/main.rs::flags_that_contradict_the_graph_are_refused"
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "roadmap-now-trace-files",
+      "title": "Name the files a grade was made from",
+      "blurb": "The baseline's trace names every graph file it loaded: the file's name, the SHA-256 of its bytes, and the datasets that file states it holds. The report repeats them, so a file that states no dataset and still adds triples to the graph is on the record.",
+      "horizon": "now",
+      "acceptance": [
+        {
+          "criterion": "grade --baseline reports every file it loaded, a file that states no dataset among them, with its SHA-256",
+          "test": "tests/cli.rs::the_report_names_every_file_the_baseline_loaded"
+        },
+        {
+          "criterion": "Each file is named with the datasets it alone states",
+          "test": "src/baseline.rs::each_file_is_named_with_the_datasets_it_alone_states"
+        },
+        {
+          "criterion": "A trace that names its files reads back as written",
+          "test": "src/trace.rs::a_trace_naming_its_files_reads_back_as_written"
+        },
+        {
+          "criterion": "A trace in format 0.1 or 0.2, which has no field for files, is refused if it names any",
+          "test": "src/trace.rs::files_in_an_older_format_are_refused_read_or_built"
+        },
+        {
+          "criterion": "The text report says when a trace records no files",
+          "test": "src/grade.rs::the_text_report_says_when_the_trace_records_no_files"
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "roadmap-now-answer-order",
+      "title": "Check an answer's order",
+      "blurb": "Where a question is ordered by a slot, a correct answer gives its records in ascending order of their expected values at that slot, and records whose values tie may come in any order. The trace gains an optional sequence of record IRIs, in format 0.2, and 0.1 traces grade as before. An ordered question answered with no sequence is unanswered, so the baseline still passes a benchmark's CI; one answered in the wrong order is wrong. Values compare as numbers, and a key whose values at the slot are not all numbers is refused until the grader reads them by the target slot's range.",
+      "horizon": "now",
+      "status": "done",
+      "acceptance": [
+        {
+          "criterion": "An ordered question answered out of order is wrong, though it reached every anchor",
+          "test": "src/grade.rs::an_answer_out_of_order_is_wrong"
+        },
+        {
+          "criterion": "Records whose expected values tie pass in either order",
+          "test": "src/grade.rs::tied_records_pass_in_either_order"
+        },
+        {
+          "criterion": "An ordered question answered with no sequence is unanswered, not wrong",
+          "test": "src/grade.rs::an_ordered_question_with_no_sequence_is_unanswered"
+        },
+        {
+          "criterion": "Positions sort as numbers, so 10 comes after 9",
+          "test": "src/grade.rs::positions_sort_as_numbers"
+        },
+        {
+          "criterion": "A trace in format 0.1 still grades",
+          "test": "src/trace.rs::a_format_0_1_trace_still_reads"
+        },
+        {
+          "criterion": "A key whose values at an ordering slot are not all numbers is refused with exit code 2",
+          "test": "tests/cli.rs::an_order_over_values_that_are_not_numbers_is_a_usage_error"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-next-trace-schema",
+      "title": "The trace format is a LinkML schema",
+      "blurb": "The trace format is written as a LinkML schema, one version per trace format, and panschema generates its JSON Schema from it, where today the JSON Schema is generated from the grader's Rust types. A trace file is then verified against the schema by panschema, as a benchmark's data is.",
+      "horizon": "next",
+      "acceptance": [
+        {
+          "criterion": "The published JSON Schema is the one panschema generates from the trace's LinkML schema",
+          "test": "src/trace.rs::the_json_schema_is_generated_from_the_linkml_schema"
+        },
+        {
+          "criterion": "A trace the baseline writes conforms to the LinkML schema",
+          "test": "tests/integration.rs::a_baseline_trace_conforms_to_the_trace_schema"
+        },
+        {
+          "criterion": "A trace the reader refuses for its shape does not conform to the schema",
+          "test": "src/trace.rs::a_trace_refused_for_its_shape_does_not_conform"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-next-schema-version",
+      "title": "A trace names the schema its graph conforms to",
+      "blurb": "The benchmark pins its target schema and that schema's version as well as its dataset, and a published graph states both on its owl:Ontology. The trace records them too, the baseline reads them from the graph it was given, and grading refuses a trace whose schema or schema version is not the benchmark's target.",
+      "horizon": "next",
+      "acceptance": [
+        {
+          "criterion": "A trace whose schema or schema version differs from the benchmark's target is refused with exit code 2",
+          "test": "tests/cli.rs::a_trace_for_another_schema_version_is_a_usage_error"
+        },
+        {
+          "criterion": "The baseline reads the schema and its version from the graph's owl:Ontology, never from the benchmark",
+          "test": "tests/cli.rs::the_baseline_reads_the_schema_from_the_graph"
+        }
+      ]
+    },
+    {
+      "id": "roadmap-later-traversal",
+      "title": "Baseline traversal through panschema",
+      "blurb": "The baseline looks up neighboring records with panschema's subgraph search instead of its own SPARQL queries.",
+      "horizon": "later"
+    },
+    {
+      "id": "roadmap-later-expected-values",
+      "title": "Check the values an answer states",
+      "blurb": "Where the key gives an expected value, such as a lookup's value or a quantity, the attempt states its own as a record, a slot and a value, and the check compares the two by the slot's range, so reaching the right records and stating a wrong value fails. Waits on a system that can state values, of which a service graded through its API is the first, and on reading the key's values by the target schema.",
+      "horizon": "later"
+    },
+    {
+      "id": "roadmap-later-judge",
+      "title": "Judging the answer",
+      "blurb": "The second tier: the prose answer judged against ground_truth, behind a flag and out of CI.",
+      "horizon": "later"
+    },
+    {
+      "id": "roadmap-later-scores",
+      "title": "Scores across a benchmark",
+      "blurb": "Mean recall and precision over every question, so a retriever's progress shows as one number per run.",
+      "horizon": "later"
+    },
+    {
+      "id": "roadmap-later-ranked",
+      "title": "Ranked retrieval",
+      "blurb": "A trace that orders what it retrieved, for measures like MRR and nDCG that reward putting the anchors first. A trace is a set today, so this changes the format.",
+      "horizon": "later"
+    },
+    {
+      "id": "roadmap-later-evidence-sets",
+      "title": "Alternative evidence sets",
+      "blurb": "More than one set of records can support some answers; any one set satisfies the anchors, so a correct answer resting on other evidence than the key's first choice passes. Waits on cqa declaring them, which cqa 0.2 leaves out because no benchmark has a question that needs them yet.",
+      "horizon": "later"
+    }
+  ]
+}
