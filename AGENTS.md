@@ -200,11 +200,3 @@ gate, the supply-chain gates (deny, advisories and vet, through the same
 shared workflow `security.yml` calls), and the build and tests on four
 targets. Then it publishes to crates.io through Trusted Publishing in the
 `release` environment, and creates the GitHub Release last.
-
-The first release differs, because crates.io adds a trusted publisher
-only to a crate that exists. After step 4, publish by hand (`cargo
-publish` from a plain terminal, with a token you revoke afterwards). Then,
-on the crate's settings page on crates.io, add a GitHub trusted publisher
-(`padamson/cqa-grader`, workflow `release.yml`, environment `release`) and
-tick "Require trusted publishing for all new versions". The tag's publish
-job then finds the version on crates.io and skips it.
