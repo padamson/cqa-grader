@@ -266,8 +266,9 @@ two.
 | `precision-met` | where the benchmark sets a `citation_precision_floor`, on an attempt that cites something | the share of `cited` that is among `expected_anchors` (its citation precision) is at least the floor |
 | `order-matched` | on a question the key orders | `sequence` holds every record the key ranks, in ascending order of its value at `ordered_by` (tied records in any order, other records anywhere) |
 
-A `lookup`, `comparison` or `synthesis` asks nothing beyond its anchors
-until cqa declares expected values.
+A `lookup`, `comparison`, or `synthesis` adds no check of its own. A key
+can give expected values for one, but this tier does not compare them with
+the answer.
 
 Each question ends in one of five outcomes, and the summary counts them.
 `passed`: every check did. `unanswered`: every check that failed did so by
@@ -299,7 +300,7 @@ over what was retrieved is never required; it is where a real retriever
 separates itself from the baseline. A benchmark can set a floor on
 precision over what was cited (`precision-met`).
 
-A benchmark here is a test suite, not a leaderboard. Wine's has six
+A benchmark here is a test suite, not a leaderboard. Wine's has seven
 questions, so a pass says the system reached and cited what the key
 asks for on each of them; it is too few to rank two systems that both
 pass. A benchmark with no `retrieval_budget` charges nothing for
