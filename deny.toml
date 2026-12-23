@@ -17,6 +17,17 @@ feature-depth = 1
 # The only list of accepted RUSTSEC advisories. CI, the pre-commit hook
 # and the daily advisory monitor all run cargo-lockpatrol, which reads it
 # here, so nothing mirrors this list and nothing can drift from it.
+#
+# An entry no tracked lockfile reaches any more fails the gate instead of
+# staying on the list. cargo-lockpatrol judges it against every tracked
+# Cargo.lock, which plain `cargo deny check` cannot. A Dependabot bump
+# that makes an entry stale fails on its PR: take that bump by hand on
+# main, with the entry's deletion in the same commit.
+unused-ignored-advisory = "deny"
+# cargo-deny 0.22 narrowed this default to the workspace's own crates, so
+# an unmaintained transitive dependency went unreported and an ignore
+# written for one matched nothing.
+unmaintained = "all"
 ignore = [
     # crates/site only, and only at compile time; none reaches the WASM
     # bundle. All three are unmaintained notices with no safe upgrade.

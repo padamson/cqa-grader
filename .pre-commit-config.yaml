@@ -5,8 +5,11 @@
 fail_fast: true
 
 repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.6.0
+  # prek's own implementations of the pre-commit/pre-commit-hooks checks,
+  # built into the prek binary, so nothing is cloned and no third party's
+  # code runs on a commit. `builtin` is prek's, which this repo requires;
+  # plain pre-commit cannot read this block.
+  - repo: builtin
     hooks:
       - id: check-yaml
         name: Check YAML syntax
@@ -119,9 +122,20 @@ repos:
         pass_filenames: false
         files: (Cargo\.toml|Cargo\.lock)$|^supply-chain/
 
+  # sibling-reqs: a publishable crate that requires a workspace sibling at
+  # anything but the sibling's full current version otherwise fails only on
+  # the release tag. The Lint job and release.yml run it too. Needs jq on
+  # PATH. No-op while the workspace is one crate. Dependabot's pre-commit
+  # entry moves this rev and its actions group moves the CI pins, so they
+  # can sit a release apart for a while.
+  - repo: https://github.com/padamson/rust-ci-workflows
+    rev: 89ca2bda276c0afac57ae84c5354eb3e981c95e8  # frozen: v0.5.0
+    hooks:
+      - id: sibling-reqs
+
   # `rev` picks the hook definition; the binary is the release asbuilt.toml pins.
   - repo: https://github.com/padamson/asbuilt
-    rev: v0.4.0
+    rev: 490c44ca7324493182f6c907a09315ca768ce416  # frozen: v0.4.0
     hooks:
       - id: asbuilt-check
 

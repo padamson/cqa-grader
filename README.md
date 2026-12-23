@@ -377,7 +377,7 @@ anchor expanded as the Turtle has it.
 
 ## Development
 
-See [CLAUDE.md](CLAUDE.md) for the commands.
+See [AGENTS.md](AGENTS.md) for the commands.
 
 ### Prerequisites
 

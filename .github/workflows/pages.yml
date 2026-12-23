@@ -4,7 +4,7 @@ name: Pages
 # which GitHub Pages serves at https://padamson.github.io/cqa-grader/:
 #   - a push to main                    -> /cqa-grader/dev/
 #   - a dispatch on a release tag       -> /cqa-grader/vX.Y.Z/ (the release
-#     process in CLAUDE.md runs `gh workflow run pages.yml --ref vX.Y.Z`)
+#     process in AGENTS.md runs `gh workflow run pages.yml --ref vX.Y.Z`)
 #   - a pull request, or a dispatch on any other ref -> built, deployed nowhere
 # The action also rewrites versions.json, which the version switcher reads,
 # and the root redirect to the latest release.

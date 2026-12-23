@@ -1,12 +1,12 @@
 {
-  "version": 2,
   "skills": {
     "panschema-usage": {
-      "source": "padamson/panschema",
-      "sourceType": "github",
+      "commit": "124364eff1a336bae443cffc9e76e9165d36cc91",
+      "computedHash": "bb4f63b654fa460a374971ad2aadde209f1aa8ffc94b35b3b6faefa31707f33f",
       "skillPath": "skills/panschema-usage/SKILL.md",
-      "computedHash": "4f33cff38e502752970b81a01e8eb6100498bc5b7305205773ff5bac6713bbc4",
-      "commit": "ea41109dc18a42eeab7fe7d13ae53f314c1a8348"
+      "source": "padamson/panschema",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

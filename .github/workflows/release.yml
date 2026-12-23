@@ -29,8 +29,28 @@ jobs:
     timeout-minutes: 5
     outputs:
       binary: ${{ steps.binary.outputs.name }}
+    # Nothing here talks to the remote through git, so the checkout keeps no
+    # token in `.git/config` for the sibling-reqs action to find.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # The binary the build jobs archive: the first binary target of a
+      # publishable crate.
+      #
+      # First after the checkout, ahead of every action step: an action can
+      # write `$GITHUB_ENV` or `$GITHUB_PATH` and change what any later step
+      # runs, and this step's output names what the release builds and
+      # attests. Add new `uses:` steps below it.
+      - name: Find the binary to archive
+        id: binary
+        run: |
+          set -euo pipefail
+          name=$(cargo metadata --no-deps --format-version 1 \
+                   | jq -r '[.packages[] | select(.publish != []) | .targets[] | select(.kind | index("bin")) | .name] | first // empty')
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "binary to archive: ${name:-none (library crate)}"
 
       # A pull request's checks are reported on its head commit but test the
       # merge, and a dispatched run can test any branch, so passing checks
@@ -60,17 +80,6 @@ jobs:
             exit 1
           fi
 
-      # The binary the build jobs archive: the first binary target of a
-      # publishable crate.
-      - name: Find the binary to archive
-        id: binary
-        run: |
-          set -euo pipefail
-          name=$(cargo metadata --no-deps --format-version 1 \
-                   | jq -r '[.packages[] | select(.publish != []) | .targets[] | select(.kind | index("bin")) | .name] | first // empty')
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "binary to archive: ${name:-none (library crate)}"
-
       # The release job reads the notes, but it runs after the publish, when
       # a CHANGELOG with no section for the tag could no longer stop it.
       - name: Install parse-changelog
@@ -81,6 +90,11 @@ jobs:
 
       - name: Check the CHANGELOG has a section for the tag
         run: parse-changelog CHANGELOG.md "${GITHUB_REF_NAME#v}" > /dev/null
+
+      # Each publishable crate must require each workspace sibling at that
+      # sibling's full current version. The prek hook and test.yml run this
+      # on every commit, so this run on the tag is the backstop.
+      - uses: padamson/rust-ci-workflows/actions/sibling-reqs@89ca2bda276c0afac57ae84c5354eb3e981c95e8 # v0.5.0
 
   # Each publishable crate against its latest crates.io release: a breaking
   # change under a version that does not allow one fails here, before
@@ -302,9 +316,7 @@ jobs:
       # forgotten version bump from landing here as a skip. A workspace
       # whose crates depend on each other must publish them in dependency
       # order, which `cargo metadata` does not guarantee: once there is a
-      # second crate, list them by hand here, and add a check to
-      # release-refs that each crate requires its workspace siblings at their
-      # current versions.
+      # second crate, list them by hand here.
       - name: Publish to crates.io
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

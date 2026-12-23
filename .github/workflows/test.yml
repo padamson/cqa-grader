@@ -48,8 +48,12 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Nothing here talks to the remote, so the checkout keeps no token in
+    # `.git/config` for the build scripts or the sibling-reqs action to find.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
@@ -67,6 +71,12 @@ jobs:
 
       - name: Run clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
+
+      # A stale sibling requirement is wrong from the commit that leaves
+      # it. Checked only on the release tag, it would fail once the tag is
+      # public. Same script as the hook. No-op while the workspace is one
+      # crate.
+      - uses: padamson/rust-ci-workflows/actions/sibling-reqs@89ca2bda276c0afac57ae84c5354eb3e981c95e8 # v0.5.0
 
       - name: Run doc-tests
         if: hashFiles('**/src/lib.rs') != ''

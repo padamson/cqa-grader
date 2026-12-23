@@ -9,17 +9,17 @@ After creating a repo from this template, complete these steps.
 - [x] Pre-commit hooks via prek
 - [x] cargo-deny configuration
 - [x] CHANGELOG scaffold
-- [x] CLAUDE.md with development commands
+- [x] AGENTS.md with development commands
 
 ## Search and replace
 
-- [x] Replace `my-project` with your project name in `Cargo.toml`, `README.md`, and `CLAUDE.md`
+- [x] Replace `my-project` with your project name in `Cargo.toml`, `README.md`, and `AGENTS.md`
 - [x] Replace `OWNER/REPO` with your GitHub path in `Cargo.toml` and `CHANGELOG.md`
 - [x] Replace `Your Name` with your name in `Cargo.toml`
 - [x] Update `description`, `categories`, and `keywords` in `Cargo.toml`
 - [x] Update `README.md` with your project description and usage
-- [x] Update `CLAUDE.md` with project-specific context
-- [x] Strip `<!-- Template users: ... -->` and similar meta-comments from `README.md` and `CLAUDE.md` after the placeholder substitutions
+- [x] Update `AGENTS.md` with project-specific context
+- [x] Strip `<!-- Template users: ... -->` and similar meta-comments from `README.md` and `AGENTS.md` after the placeholder substitutions
 
 ## GitHub Settings (manual)
 
@@ -40,11 +40,13 @@ These settings cannot be configured via code and must be set in the GitHub UI.
   - `Test on macos-latest` / `Test on windows-latest` — broader coverage, slower merges
   - `supply-chain / License & Dependency Check` (advisories too, through cargo-lockpatrol), `supply-chain / Supply Chain Review`
   - `mutation / Mutation Testing (diff)`
+  - `Site`, `Architecture model`
+  - `Hold a PR that edits this workflow`, `Turn off auto-merge on a held PR` — `dependabot-auto-merge.yml` relies on both being required: a red one is what keeps a held Dependabot PR from merging. They pass as skipped on every other PR
   - `CodeQL`
 
   The `supply-chain /` and `mutation /` prefixes are the calling jobs in `security.yml`; the jobs themselves live in `padamson/rust-ci-workflows`.
 
-  **Solo-friendly minimum:** `MSRV Check`, `Lint`, `Test on ubuntu-latest`, `supply-chain / License & Dependency Check`, `supply-chain / Supply Chain Review`. **Full coverage:** add `Test on macos-latest`, `Test on windows-latest`, and `CodeQL`.
+  The payload below is what `main` requires. It replaces the whole list, so a check added on github.com goes here too. `strict` is off so that green Dependabot PRs merge without rebasing onto each other.
 
   Either click through the UI, or apply via `gh api` (requires `admin:repo` scope — run `gh auth refresh -s admin:repo` first if needed):
 
@@ -53,13 +55,20 @@ These settings cannot be configured via code and must be set in the GitHub UI.
     --input - <<'JSON'
   {
     "required_status_checks": {
-      "strict": true,
+      "strict": false,
       "checks": [
         {"context": "MSRV Check"},
         {"context": "Lint"},
+        {"context": "Site"},
+        {"context": "Architecture model"},
         {"context": "Test on ubuntu-latest"},
+        {"context": "Test on macos-latest"},
+        {"context": "Test on windows-latest"},
         {"context": "supply-chain / License & Dependency Check"},
-        {"context": "supply-chain / Supply Chain Review"}
+        {"context": "supply-chain / Supply Chain Review"},
+        {"context": "mutation / Mutation Testing (diff)"},
+        {"context": "Hold a PR that edits this workflow"},
+        {"context": "Turn off auto-merge on a held PR"}
       ]
     },
     "enforce_admins": false,
@@ -92,7 +101,7 @@ These settings cannot be configured via code and must be set in the GitHub UI.
   rules. Create it before the first tag: a run naming an environment
   GitHub does not have creates it open to every branch.
 - [ ] **crates.io trusted publisher**, added after the first version is
-  published by hand: the release process in `CLAUDE.md` has the steps.
+  published by hand: the release process in `AGENTS.md` has the steps.
 
 ## Local setup
 
