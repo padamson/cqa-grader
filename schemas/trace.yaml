@@ -114,7 +114,10 @@ slots:
     required: true
     inlined: true
   attempts:
-    description: One attempt per question. A question with no attempt fails.
+    description: |-
+      One attempt per question. A question with no attempt fails. LinkML
+      reads an empty list as left out, so a trace with no attempts does not
+      conform, though cqa-grader reads one and fails every question.
     range: Attempt
     required: true
     multivalued: true

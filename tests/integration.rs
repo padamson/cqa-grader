@@ -194,6 +194,76 @@ fn a_baseline_trace_conforms_to_the_trace_schema() {
     assert_eq!(violations(&trace.to_json().unwrap()), Vec::<String>::new());
 }
 
+#[test]
+fn the_reader_and_the_trace_schema_agree_on_a_traces_shape() {
+    use serde_json::{Value, json};
+    let good = json!({
+        "trace_format": "0.3",
+        "benchmark": "b",
+        "graphs": [{"dataset": "d", "dataset_version": "1"}],
+        "files": [{"name": "a", "sha256": "0".repeat(64)}],
+        "system": {"name": "s"},
+        "attempts": [{"question": "q", "retrieved": ["https://example.org/r"]}],
+    });
+    // Each case sets the value at a path in `good`, or takes it out.
+    let cases: [(&str, Option<Value>, bool); 18] = [
+        ("/benchmark", Some(json!("c")), true),
+        ("/files/0/graphs", Some(Value::Null), true),
+        ("/files", None, true),
+        ("/system/version", Some(Value::Null), true),
+        ("/attempts/0/retrieved", Some(Value::Null), true),
+        ("/attempts/0/cited", Some(Value::Null), true),
+        ("/attempts/0/asserts_absence", Some(Value::Null), true),
+        ("/attempts/0/asserts_absence", Some(json!("yes")), false),
+        ("/attempts/0/retrieved", Some(json!([3])), false),
+        ("/attempts/0/asserts_absense", Some(json!(true)), false),
+        ("/attempts/0/question", None, false),
+        ("/attempts", Some(Value::Null), false),
+        ("/attempts", None, false),
+        ("/attempts", Some(json!({"q": {}})), false),
+        ("/graphs", Some(json!([])), false),
+        ("/graphs/0/dataset_version", None, false),
+        ("/files/0/sha256", Some(json!("ABC")), false),
+        ("/trace_format", Some(json!("9")), false),
+    ];
+    for (path, value, conforms) in cases {
+        let mut trace = good.clone();
+        let (parent, field) = path.rsplit_once('/').unwrap();
+        let parent = trace.pointer_mut(parent).unwrap().as_object_mut().unwrap();
+        match &value {
+            Some(value) => parent.insert(field.into(), value.clone()),
+            None => parent.remove(field),
+        };
+        let trace = trace.to_string();
+        let read = cqa_grader::Trace::from_json(&trace);
+        assert_eq!(
+            read.is_ok(),
+            conforms,
+            "reader, {path} = {value:?}: {read:?}"
+        );
+        let found = violations(&trace);
+        assert_eq!(
+            found.is_empty(),
+            conforms,
+            "schema, {path} = {value:?}: {found:?}"
+        );
+    }
+}
+
+#[test]
+fn a_trace_with_no_attempts_reads_but_does_not_conform() {
+    // The one shape the reader takes and the schema does not: LinkML has no
+    // way to require a list that may be empty.
+    let trace = r#"{"trace_format": "0.3", "benchmark": "b", "system": {"name": "s"},
+                    "graphs": [{"dataset": "d", "dataset_version": "1"}], "attempts": []}"#;
+    assert!(cqa_grader::Trace::from_json(trace).is_ok());
+    let found = violations(trace);
+    assert!(
+        matches!(&found[..], [one] if one.contains("attempts")),
+        "{found:?}"
+    );
+}
+
 /// Where a trace, as JSON, departs from `schemas/trace.yaml`.
 fn violations(trace: &str) -> Vec<String> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("schemas/trace.yaml");

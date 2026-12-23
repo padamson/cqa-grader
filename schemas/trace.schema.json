@@ -114,12 +114,18 @@
         },
         "asserts_absence": {
           "description": "Whether the system reports that the graph holds no record joining\nthe entities the question names. A closed-world negative is graded\non this: reaching the anchors and then saying \"none on record\" is a\ndifferent outcome from reaching them and saying nothing.",
-          "type": "boolean",
+          "type": [
+            "boolean",
+            "null"
+          ],
           "default": false
         },
         "cited": {
           "description": "The records the answer rests on. Must be among `retrieved`.",
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "default": [],
           "items": {
             "type": "string"
@@ -132,7 +138,10 @@
         },
         "retrieved": {
           "description": "Every record retrieval reached, as IRIs into the target graph.",
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "default": [],
           "items": {
             "type": "string"
@@ -181,7 +190,10 @@
       "properties": {
         "graphs": {
           "description": "The datasets the file states it holds, each at its version, every\none among the trace's `graphs`. A file that states none still adds\nits triples to the graph a system answers from.",
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "$ref": "#/$defs/Graph"
           },

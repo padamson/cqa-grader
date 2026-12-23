@@ -155,7 +155,12 @@ pub struct GraphFile {
     /// The datasets the file states it holds, each at its version, every
     /// one among the trace's `graphs`. A file that states none still adds
     /// its triples to the graph a system answers from.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "null_as_left_out",
+        skip_serializing_if = "BTreeSet::is_empty"
+    )]
+    #[schemars(with = "Option<BTreeSet<Graph>>")]
     pub graphs: BTreeSet<Graph>,
 }
 
@@ -179,6 +184,16 @@ impl GraphFile {
     }
 }
 
+/// Reads a `null` as the value the field has when left out, as LinkML reads
+/// one at an optional slot.
+fn null_as_left_out<'de, D, T>(deserializer: D) -> std::result::Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::deserialize(deserializer)?.unwrap_or_default())
+}
+
 /// What a system did with one question.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -186,16 +201,19 @@ pub struct Attempt {
     /// The question's `cqa:id` in the benchmark (for wine, `cq-03`).
     pub question: String,
     /// Every record retrieval reached, as IRIs into the target graph.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_left_out")]
+    #[schemars(with = "Option<BTreeSet<String>>")]
     pub retrieved: BTreeSet<String>,
     /// The records the answer rests on. Must be among `retrieved`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_left_out")]
+    #[schemars(with = "Option<BTreeSet<String>>")]
     pub cited: BTreeSet<String>,
     /// Whether the system reports that the graph holds no record joining
     /// the entities the question names. A closed-world negative is graded
     /// on this: reaching the anchors and then saying "none on record" is a
     /// different outcome from reaching them and saying nothing.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_left_out")]
+    #[schemars(with = "Option<bool>")]
     pub asserts_absence: bool,
     /// The prose answer, if the system wrote one. The deterministic tier
     /// never reads it; a judge scoring it against `ground_truth` would.
@@ -671,6 +689,18 @@ pub(crate) mod tests {
         assert!(!attempt.asserts_absence);
         assert!(attempt.answer.is_none());
         assert!(attempt.sequence.is_none());
+    }
+
+    #[test]
+    fn a_null_optional_field_reads_as_left_out() {
+        let nulls = r#"{"question": "q", "retrieved": null, "cited": null,
+                        "asserts_absence": null, "answer": null, "sequence": null}"#;
+        let trace = Trace::from_json(&one_attempt("0.2", nulls)).unwrap();
+        assert_eq!(trace.attempts, [Attempt::empty("q")]);
+
+        let file = format!(r#"{{"name": "a", "sha256": "{:064}", "graphs": null}}"#, 0);
+        let file: GraphFile = serde_json::from_str(&file).unwrap();
+        assert_eq!(file.graphs, BTreeSet::new());
     }
 
     /// A trace in format `format` with one attempt, `attempt`, as JSON.

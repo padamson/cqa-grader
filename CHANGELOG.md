@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   where a slot takes one value, even a list of one or none. A key that
   writes records inline where its schema has a slot refer to them is
   refused too.
+- A `null` at an attempt's `retrieved`, `cited` or `asserts_absence`, or at
+  a file's `graphs`, reads as the field left out. 0.1.0 refuses such a
+  trace, so one it has to read leaves the field out instead.
 
 ## [0.1.0] - 2026-12-23
 
