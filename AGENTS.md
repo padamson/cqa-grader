@@ -101,11 +101,11 @@ ls -l .claude/skills/   # panschema-usage is listed
 ```
 
 Refresh with `npx skills update -p`, also from a plain terminal: the CLI
-writes the skill's directory under `.claude/skills/` itself, with no
-`.agents/` copy. It reports success whether or not it wrote anything, so
-confirm by reading `metadata.version` in
-`.claude/skills/panschema-usage/SKILL.md` against panschema's `main`. A
-new session picks up the change.
+writes the skill under `.agents/skills/` and links it from
+`.claude/skills/` (or writes it there directly; both are gitignored). It
+reports success whether or not it wrote anything, so confirm by reading
+`metadata.version` in `.claude/skills/panschema-usage/SKILL.md` against
+panschema's `main`. A new session picks up the change.
 
 ## Pre-commit hooks
 
