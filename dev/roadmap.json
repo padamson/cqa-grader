@@ -11,6 +11,7 @@
       "title": "The trace format is a LinkML schema",
       "blurb": "The trace format is written as a LinkML schema, one version per trace format, and panschema generates its JSON Schema from it, where today the JSON Schema is generated from the grader's Rust types. A trace file is then verified against the schema by panschema, as a benchmark's data is.",
       "horizon": "now",
+      "status": "in-progress",
       "acceptance": [
         {
           "criterion": "The published JSON Schema is the one panschema generates from the trace's LinkML schema",
