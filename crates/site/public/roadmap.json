@@ -30,15 +30,15 @@
     {
       "id": "roadmap-now-schema-version",
       "title": "A trace names the schema its graph conforms to",
-      "blurb": "The benchmark pins its target schema and that schema's version as well as its dataset, and a published graph states both on its owl:Ontology. The trace records them too, the baseline reads them from the graph it was given, and grading refuses a trace whose schema or schema version is not the benchmark's target.",
+      "blurb": "The benchmark pins its target schema and that schema's release as well as its dataset. The trace records them too, the baseline reads them from the graph it was given, and grading refuses a trace whose schema or schema release is not the benchmark's target. Waits on panschema stating the schema's release in the graphs it publishes: they give the schema and the version its file declares, which can differ from the release.",
       "horizon": "now",
       "acceptance": [
         {
-          "criterion": "A trace whose schema or schema version differs from the benchmark's target is refused with exit code 2",
+          "criterion": "A trace whose schema or schema release differs from the benchmark's target is refused with exit code 2",
           "test": "tests/cli.rs::a_trace_for_another_schema_version_is_a_usage_error"
         },
         {
-          "criterion": "The baseline reads the schema and its version from the graph's owl:Ontology, never from the benchmark",
+          "criterion": "The baseline reads the schema and its release from the graph, never from the benchmark",
           "test": "tests/cli.rs::the_baseline_reads_the_schema_from_the_graph"
         }
       ]
