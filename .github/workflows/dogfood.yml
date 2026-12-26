@@ -41,7 +41,7 @@ jobs:
           shared-key: dogfood
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: cargo-nextest
           fallback: none
@@ -71,7 +71,7 @@ jobs:
 
       - name: Install wasm-pack (panschema build prerequisite)
         if: steps.cache-panschema.outputs.cache-hit != 'true'
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: wasm-pack
           fallback: none
